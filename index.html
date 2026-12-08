@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>บันทึกเก็บตัวอย่างน้ำบาดาล</title>
+<meta name="theme-color" content="#0a3a52">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="firebase-config.js"></script>
+<meta name="claude:search" content="เว็บแอปภาคสนามสำหรับบันทึกการเก็บตัวอย่างน้ำบาดาลจากบ่อสังเกตการณ์ ผู้ใช้ลงทะเบียนบ่อ วัดระดับน้ำ คำนวณปริมาตรบ่อ บันทึกค่าภาคสนามระหว่างสูบน้ำทิ้งแบบ 3 เท่าของปริมาตรบ่อ Low-flow หรือ Bailer แล้วตรวจเกณฑ์ความคงที่ บันทึกขวดตัวอย่างและ QA/QC ออกใบนำส่ง Chain of Custody และส่งออก CSV เลือกหน่วยได้ เช่น ลิตร แกลลอน ลิตร/นาที เมตร ฟุต หน้าตาเหมือนสมุดบันทึกภาคสนามสีเหลืองกับภาพตัดขวางบ่อสีน้ำเงิน groundwater sampling field form, monitoring well logbook">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working field instrument: calm, exact, large targets for gloved hands
+   IDEA: the yellow waterproof field book a hydrogeologist carries, bound into a live form
+   PICTURE: a to-scale cross-section of the well (casing, screen, water level, pump) that redraws as numbers go in
+   COLOUR and TYPE: deep groundwater blue, field-book yellow for the one action, white paper; IBM Plex Sans Thai, tabular figures
+   LAYOUT: blue header band, scrolling tab row, single calm column that widens into two panes on tablets */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#08161d);--paper:light-dark(#f4f7f9,#0e212a);--ink:light-dark(#0c2230,#e4eef3);--muted:light-dark(#4d6372,#9db3bf);--line:light-dark(#d3dde3,#24404e);--water:light-dark(#0b5476,#3a9cc9);--water-2:light-dark(#e1eff6,#11384a);--deep:light-dark(#0a3a52,#06222f);--field:#f6c514;--field-ink:#1b1600;--ok:light-dark(#18794a,#57cf8e);--ok-bg:light-dark(#e3f4ea,#0f3523);--warn:light-dark(#9a5b00,#f3b54d);--warn-bg:light-dark(#fff3d6,#3a2a07);--bad:light-dark(#b3261e,#ff8a80);--bad-bg:light-dark(#fde8e6,#3d1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}h2{font-size:clamp(24px,4vw,32px)}h3{font-size:19px}
+.muted{color:var(--muted)}.small{font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--field);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--deep);color:#fff;padding:14px max(4vw,16px) 0;position:sticky;top:0;z-index:5}
+.top .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;flex:1 1 auto}
+.brand b{font-size:19px;font-weight:700}.brand span{font-size:13px;opacity:.8;display:block;line-height:1.2}
+.pill{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.pill i{width:9px;height:9px;border-radius:50%;background:#7fe0a8;display:inline-block}
+.pill.wait i{background:var(--field)}.pill.off i{background:#ff8a80}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:10px auto 0;scrollbar-width:none}
+.tabs a{flex:none;color:#cfe3ee;text-decoration:none;padding:10px 14px 12px;border-bottom:4px solid transparent;font-weight:500;min-height:44px}
+.tabs a[aria-current=page]{color:#fff;border-color:var(--field)}
+</style>
+<header class="top">
+  <div class="row">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="12" y="2" width="10" height="30" rx="2" fill="none" stroke="#fff" stroke-width="2"/><rect x="13" y="14" width="8" height="17" fill="#3a9cc9"/><path d="M2 8H32" stroke="#f6c514" stroke-width="2"/></svg>
+      <div><b>บันทึกเก็บตัวอย่างน้ำบาดาล</b><span>บ่อสังเกตการณ์</span></div>
+    </div>
+    <span class="pill" id="pill"><i></i><span>กำลังเชื่อมต่อ…</span></span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#wells">บ่อสังเกตการณ์</a><a href="#events">รอบการเก็บ</a><a href="#coc">ใบนำส่ง</a><a href="#export">ส่งออกข้อมูล</a><a href="#users" id="tabUsers" hidden>ผู้ใช้</a><a href="#settings">ตั้งค่า</a>
+  </nav>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 80px}
+.head{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.btn{min-height:44px;padding:10px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:var(--water)}
+.btn.pri{background:var(--field);color:var(--field-ink);border-color:var(--field)}
+.btn.blue{background:var(--water);color:#fff;border-color:var(--water)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--water)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:16px;background:var(--bg);text-align:left;cursor:pointer;display:block;width:100%}
+.card:hover{border-color:var(--water)}
+.card .code{font-weight:700;font-size:18px}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--paper);color:var(--muted);white-space:nowrap}
+.tag.draft{background:var(--warn-bg);color:var(--warn)}.tag.submitted{background:var(--water-2);color:var(--water)}.tag.approved{background:var(--ok-bg);color:var(--ok)}
+.tag.sample{background:transparent;border:1px dashed var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:0}.kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right}
+.search{width:100%;max-width:420px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+textarea{min-height:80px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--water)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);font-weight:500}
+label.f.chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:16px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px 14px}
+.form .wide{grid-column:1/-1}
+.panel{border:1.5px solid var(--line);border-radius:16px;padding:18px;background:var(--bg)}
+.panel+.panel{margin-top:16px}
+.split{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:32px;text-align:center;color:var(--muted)}
+.back{margin-bottom:8px}
+</style>
+<main id="main"><p class="muted">กำลังโหลดข้อมูล…</p></main>
+
+<style>
+.steps{display:flex;gap:6px;overflow-x:auto;margin:6px 0 18px;padding-bottom:4px;scrollbar-width:thin}
+.steps button{flex:none;min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:center}
+.steps button b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--paper);font-size:13px}
+.steps button[aria-current=step]{border-color:var(--water);background:var(--water);color:#fff}
+.steps button[aria-current=step] b{background:#fff;color:var(--water)}
+.steps button.done b{background:var(--ok);color:#fff}
+.methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.method{border:1.5px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:var(--bg);text-align:left}
+.method[aria-pressed=true]{border-color:var(--water);box-shadow:inset 0 0 0 2px var(--water);background:var(--water-2)}
+.method b{display:block;font-size:17px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:4px 0}
+.big div{background:var(--paper);border-radius:12px;padding:12px 14px}
+.big small{display:block;color:var(--muted);font-size:13.5px}
+.big strong{font-size:clamp(24px,4vw,32px);line-height:1.1;white-space:nowrap}
+.big strong span{font-size:15px;font-weight:500;color:var(--muted)}
+.big .hl{background:var(--field);color:var(--field-ink)}.big .hl small,.big .hl strong span{color:var(--field-ink)}
+.well{width:100%;max-width:320px;display:block;margin:0 auto}
+.units{border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;margin:4px 0 10px}.units summary{cursor:pointer;font-weight:600;min-height:28px;color:var(--water)}
+.status{border-radius:14px;padding:14px 16px;font-weight:600;display:flex;gap:10px;align-items:flex-start}
+.status.ok{background:var(--ok-bg);color:var(--ok)}.status.wait{background:var(--warn-bg);color:var(--warn)}.status.bad{background:var(--bad-bg);color:var(--bad)}
+.status p{margin:2px 0 0;font-weight:400;color:var(--ink);font-size:14.5px}
+.prog{height:10px;border-radius:99px;background:var(--paper);overflow:hidden;margin:8px 0 2px}.prog i{display:block;height:100%;background:var(--water)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.y{color:var(--ok);font-weight:600}td.x{color:var(--bad);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;cursor:pointer;font-size:15px}
+.chips input{width:18px;height:18px;min-height:18px}
+.chips label:has(input:checked){border-color:var(--water);background:var(--water-2)}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:20;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.modal{position:fixed;inset:0;background:rgba(4,20,28,.55);display:grid;place-items:center;z-index:30;padding:16px}
+.modal>div{background:var(--bg);border-radius:16px;padding:20px;max-width:440px;width:100%}
+[hidden]{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<div id="toast" class="toast" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => { try { return crypto.randomUUID(); } catch (e) { return 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
+const num = v => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+const fx = (n, d = 2) => n == null || !Number.isFinite(n) ? '–' : Number(n).toFixed(d);
+const pad = x => String(x).padStart(2, '0');
+const dur = m => { if (m == null || !Number.isFinite(m)) return '–'; m = Math.ceil(m); return m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; };
+const nowLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const thDate = s => { if (!s) return '–'; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleString('th-TH', {day:'numeric', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit'}); };
+const thDay = s => { if (!s) return '–'; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'2-digit'}); };
+const lpm = d => Math.PI * Math.pow((num(d) || 0) * 0.0254 / 2, 2) * 1000;
+
+const PARAMS = [['ph','pH',''],['ec','EC','µS/cm'],['temp','อุณหภูมิ','°C'],['do','DO','mg/L'],['orp','ORP','mV'],['turb','ความขุ่น','NTU']];
+const DEF_CRIT = {ph:{abs:0.1,pct:null},ec:{abs:null,pct:3},temp:{abs:0.5,pct:null},do:{abs:0.2,pct:10},orp:{abs:10,pct:null},turb:{abs:null,pct:10,floor:5},n:3,drawdown:0.1};
+const METHODS = {volume:['สูบ 3 เท่าของปริมาตรบ่อ','ปั๊มสูบจนครบปริมาตรเป้าหมายและค่าคงที่'], lowflow:['Low-flow','สูบช้าจนค่าคงที่ ระดับน้ำลดไม่เกินเกณฑ์'], bailer:['Bailer','ตักน้ำทิ้งตามจำนวนครั้งที่คำนวณ แล้วตรวจค่าคงที่']};
+/* units: data is always stored in base units (L, L/min, m, °C, µS/cm, mL); the viewer chooses what to type and see */
+const UNITS = {
+  vol: {name:'ปริมาตรน้ำ', opts:{L:['ลิตร',1], mL:['มล.',0.001], gal:['แกลลอน (US)',3.785411784], m3:['ลบ.ม.',1000]}},
+  flow: {name:'อัตราการสูบ', opts:{Lmin:['ลิตร/นาที',1], mLmin:['มล./นาที',0.001], Ls:['ลิตร/วินาที',60], gpm:['แกลลอน/นาที',3.785411784], m3h:['ลบ.ม./ชม.',1000 / 60]}},
+  len: {name:'ความลึก / ระดับน้ำ', opts:{m:['ม.',1], ft:['ฟุต',0.3048], cm:['ซม.',0.01]}},
+  temp: {name:'อุณหภูมิ', opts:{C:['°C',1], F:['°F',1]}},
+  ec: {name:'การนำไฟฟ้า (EC)', opts:{uScm:['µS/cm',1], mScm:['mS/cm',1000]}},
+  bottle: {name:'ปริมาตรขวดตัวอย่าง', opts:{mL:['มล.',1], L:['ลิตร',1000], oz:['ออนซ์ (US)',29.5735]}}
+};
+const DEF_UNITS = {vol:'L', flow:'Lmin', len:'m', temp:'C', ec:'uScm', bottle:'mL'};
+const DEC = {vol:{L:1,mL:0,gal:2,m3:3}, flow:{Lmin:2,mLmin:0,Ls:3,gpm:3,m3h:3}, len:{m:2,ft:2,cm:0}, temp:{C:1,F:1}, ec:{uScm:0,mScm:3}, bottle:{mL:0,L:2,oz:1}};
+const RCAT = {vol:'vol', flow:'flow', dtw:'len', temp:'temp', ec:'ec'};
+const STATUS = {draft:'ร่าง', submitted:'ส่งแล้ว', approved:'อนุมัติแล้ว'};
+const STYPES = {normal:'ตัวอย่างปกติ', duplicate:'Duplicate', field_blank:'Field blank', equipment_blank:'Equipment blank', trip_blank:'Trip blank'};
+const CONTAINERS = ['ขวด PE 1 ลิตร','ขวด PE 500 มล.','ขวดแก้วสีชา 1 ลิตร','ขวด VOA 40 มล.','ขวดปลอดเชื้อ 250 มล.'];
+const PRES = ['ไม่มี (แช่เย็น 4 °C)','HNO₃ ให้ pH < 2','H₂SO₄ ให้ pH < 2','HCl ให้ pH < 2','NaOH ให้ pH > 12','Na₂S₂O₃ (แบคทีเรีย)'];
+const ANALYSES = ['ไอออนหลัก','ไนเตรต','เหล็ก/แมงกานีส','ฟลูออไรด์','ความกระด้าง/TDS','โลหะหนัก','อาร์เซนิก','แบคทีเรีย','VOCs'];
+const VIEWS = ['wells','events','coc','export','settings','users'];
+let FB = null, unsubs = [], profileUnsub = null;
+const COLS = ['wells','events','coc'];
+
+const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+const OUT = 'gw-outbox-v1', CACHE = 'gw-cache-v1';
+const S = {wells:{}, events:{}, coc:{}, crit:JSON.parse(JSON.stringify(DEF_CRIT)), db:null, me:null, canWrite:true, admin:false, mode:'loading', slow:false, view:'wells', sel:{well:null, event:null, coc:null, editWell:null, step:0, newCoc:false}, q:'', evFilter:'all', deferred:false};
+let outbox = LS.get(OUT, {});
+S.units = {...DEF_UNITS, ...LS.get('gw-units-v1', {})};
+const uc = cat => UNITS[cat].opts[S.units[cat]] ? S.units[cat] : DEF_UNITS[cat];
+const ul = cat => UNITS[cat].opts[uc(cat)][0];
+const ufac = cat => UNITS[cat].opts[uc(cat)][1];
+const toB = (cat, v) => { v = num(v); if (v == null) return null; const x = cat === 'temp' ? (uc(cat) === 'F' ? (v - 32) / 1.8 : v) : v * ufac(cat); return +x.toFixed(6); };
+const fromB = (cat, v) => { v = num(v); if (v == null) return null; if (cat === 'temp') return uc(cat) === 'F' ? v * 1.8 + 32 : v; return v / ufac(cat); };
+const dFromB = (cat, v) => { v = num(v); if (v == null) return null; return cat === 'temp' ? (uc(cat) === 'F' ? v * 1.8 : v) : v / ufac(cat); };
+const dToB = (cat, v) => { v = num(v); if (v == null) return null; return cat === 'temp' ? (uc(cat) === 'F' ? v / 1.8 : v) : v * ufac(cat); };
+const inV = (cat, v) => { const x = fromB(cat, v); return x == null ? '' : +x.toFixed(4); };
+const showN = (cat, v, d) => fx(fromB(cat, v), d ?? DEC[cat][uc(cat)]);
+const show = (cat, v, d) => { const x = showN(cat, v, d); return x === '–' ? '–' : x + ' ' + ul(cat); };
+const perLen = d => lpm(d) * ufac('len') / ufac('vol');
+const perLenTxt = d => { const v = perLen(d), k = v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 2 : v >= 0.1 ? 3 : 4; return `น้ำ ${fx(v, k)} ${ul('vol')} ต่อความลึก 1 ${ul('len')}`; };
+function setUnit(cat, code) {
+  if (!UNITS[cat] || !UNITS[cat].opts[code]) return;
+  S.units = {...S.units, [cat]: code}; LS.set('gw-units-v1', S.units); render();
+  if (S.savePrefs && S.mode === 'db') S.savePrefs(S.units).catch(() => {});
+}
+const unitSel = cat => `<label class="f">${esc(UNITS[cat].name)}<select id="u-${cat}" data-unit="${cat}">${Object.entries(UNITS[cat].opts).map(([k, [l]]) => `<option value="${k}"${k === uc(cat) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+const remote = Object.assign({wells:{}, events:{}, coc:{}, crit:null}, LS.get(CACHE, {}));
+
+function rebuild(col) {
+  const o = {...remote[col]};
+  for (const [p, v] of Object.entries(outbox)) { const [c, id] = p.split('/'); if (c !== col) continue; if (v.del) delete o[id]; else o[id] = v.body; }
+  S[col] = o;
+}
+function rebuildCrit() {
+  const src = outbox['config/criteria'] ? outbox['config/criteria'].body : remote.crit;
+  const base = JSON.parse(JSON.stringify(DEF_CRIT));
+  if (src && src.crit) for (const k of Object.keys(base)) if (src.crit[k] != null) base[k] = typeof base[k] === 'object' ? {...base[k], ...src.crit[k]} : src.crit[k];
+  S.crit = base;
+}
+function rebuildAll() { COLS.forEach(rebuild); rebuildCrit(); }
+
+function save(col, id, body) {
+  const b = {...body, updatedAt: Date.now(), updatedBy: S.me};
+  outbox[col + '/' + id] = {body: b, t: Date.now()};
+  LS.set(OUT, outbox);
+  if (col === 'config') rebuildCrit(); else rebuild(col);
+  pill(); flush();
+}
+function remove(col, id) { outbox[col + '/' + id] = {del: true, t: Date.now()}; LS.set(OUT, outbox); rebuild(col); pill(); flush(); }
+
+let flushing = false, retryT = null;
+async function flush() {
+  if (flushing || !S.db || !S.canWrite) return;
+  if (navigator.onLine === false) { pill(); return; }
+  flushing = true; let failed = false;
+  try {
+    for (const p of Object.keys(outbox)) {
+      const it = outbox[p];
+      try {
+        if (it.del) await S.db.doc(p).delete(); else await S.db.doc(p).set(it.body);
+        if (outbox[p] === it) { delete outbox[p]; LS.set(OUT, outbox); }
+      } catch (e) {
+        failed = true;
+        if (e && e.code === 'permission-denied') { try { const rj = LS.get('gw-rejected-v1', []); rj.push({path: p, item: it, at: Date.now()}); LS.set('gw-rejected-v1', rj.slice(-200)); } catch (x) {} delete outbox[p]; LS.set(OUT, outbox); rebuildAll(); render(); toast('บัญชีนี้ไม่มีสิทธิ์แก้ไขรายการนี้ ระบบยกเลิกการแก้ไขนั้นแล้ว'); failed = false; continue; }
+        if (e && e.code === 'invalid_argument') { S.canWrite = false; toast('บัญชีนี้บันทึกเข้าฐานข้อมูลกลางไม่ได้ ข้อมูลยังเก็บไว้ในเครื่องนี้'); }
+        else if (e && (e.code === 'quota_exceeded' || e.code === 'resource-exhausted')) toast('ฐานข้อมูลเต็ม กรุณาแจ้งผู้ดูแลระบบ');
+        else { clearTimeout(retryT); retryT = setTimeout(() => { retryT = null; flush(); }, 15000); }
+        break;
+      }
+    }
+  } finally { flushing = false; pill(); }
+  if (!failed && Object.keys(outbox).length) setTimeout(flush, 500);
+}
+
+function listen(col) {
+  let timer = setTimeout(() => { S.slow = true; pill(); }, 10000);
+  unsubs.push(S.db.collection(col).onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); S.slow = false; }
+    const o = {}; snap.docs.forEach(d => { o[d.id] = d.data(); });
+    remote[col] = o; LS.set(CACHE, remote); rebuild(col); renderSoon();
+  }, () => { clearTimeout(timer); S.slow = true; pill(); }));
+}
+function listenCrit() {
+  unsubs.push(S.db.doc('config/criteria').onSnapshot(s => { remote.crit = s.exists ? s.data() : null; LS.set(CACHE, remote); rebuildCrit(); renderSoon(); }, () => {}));
+}
+
+function pill() {
+  const el = $('#pill'), n = Object.keys(outbox).length; let cls = '', t;
+  if (S.mode === 'loading' || S.mode === 'checking') { t = 'กำลังเชื่อมต่อ…'; cls = 'wait'; }
+  else if (S.mode === 'auth') { t = 'ยังไม่ได้เข้าสู่ระบบ'; cls = 'wait'; }
+  else if (S.mode === 'pending') { t = 'รออนุมัติสิทธิ์'; cls = 'wait'; }
+  else if (S.mode === 'local') { t = 'บันทึกในเครื่องนี้เท่านั้น'; cls = 'wait'; }
+  else if (navigator.onLine === false) { t = n ? `ออฟไลน์ · รอซิงก์ ${n} รายการ` : 'ออฟไลน์'; cls = 'off'; }
+  else if (!S.canWrite) { t = 'ดูข้อมูลได้อย่างเดียว'; cls = 'off'; }
+  else if (n) { t = `รอซิงก์ ${n} รายการ`; cls = 'wait'; }
+  else if (S.slow) { t = 'ยังเชื่อมฐานข้อมูลไม่ได้'; cls = 'wait'; }
+  else t = 'ซิงก์แล้ว';
+  el.className = 'pill ' + cls; el.lastElementChild.textContent = t;
+}
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
+function ask(msg, ok = 'ยืนยัน') {
+  return new Promise(res => {
+    const m = $('#modal');
+    m.innerHTML = `<div role="dialog" aria-modal="true"><p style="margin-top:0">${esc(msg)}</p><div class="bar" style="justify-content:flex-end"><button class="btn" id="mNo">ยกเลิก</button><button class="btn pri" id="mYes">${esc(ok)}</button></div></div>`;
+    m.hidden = false; $('#mYes').focus();
+    const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
+    $('#mYes').onclick = () => done(true); $('#mNo').onclick = () => done(false);
+  });
+}
+
+/* ---------- calculations ---------- */
+function within(p, a, b, c) {
+  if (a == null || b == null || !c) return null;
+  if (p === 'turb' && c.floor != null && a < c.floor && b < c.floor) return true;
+  let tol = 0; if (c.abs != null) tol = Math.max(tol, c.abs); if (c.pct != null) tol = Math.max(tol, Math.abs(a) * c.pct / 100);
+  return Math.abs(b - a) <= tol + 1e-9;
+}
+function pair(a, b, c) {
+  const res = {}; let ok = true;
+  for (const [p] of PARAMS) { const r = within(p, num(a[p]), num(b[p]), c[p]); res[p] = r; if (r === false) ok = false; }
+  if (res.ph == null || res.ec == null) ok = false;
+  return {ok, res};
+}
+function stability(rs, c) {
+  const flags = rs.map((r, i) => i ? pair(rs[i - 1], r, c) : null);
+  let streak = rs.length ? 1 : 0;
+  for (let i = rs.length - 1; i > 0; i--) { if (flags[i].ok) streak++; else break; }
+  return {flags, streak, ok: rs.length >= c.n && streak >= c.n};
+}
+const readVol = (ev, r) => ev.method === 'bailer' && num(r.bails) != null && num(ev.bailerVol) ? num(r.bails) * num(ev.bailerVol) : num(r.vol);
+function calc(ev, w) {
+  w = w || {};
+  const dtw0 = num(ev.dtw0), depth = num(w.depth);
+  const col = depth != null && dtw0 != null ? depth - dtw0 : null;
+  const per = lpm(w.diam);
+  const vol = col != null && col > 0 && per ? col * per : null;
+  const n = num(ev.nVol) || 3;
+  const target = vol != null && ev.method !== 'lowflow' ? vol * n : null;
+  const bails = target != null && num(ev.bailerVol) ? Math.ceil(target / num(ev.bailerVol)) : null;
+  const rs = ev.readings || [], last = rs[rs.length - 1];
+  const purged = last ? (readVol(ev, last) || 0) : 0;
+  const dd = last && num(last.dtw) != null && dtw0 != null ? num(last.dtw) - dtw0 : null;
+  const st = stability(rs, S.crit);
+  const volOk = ev.method === 'lowflow' || !!ev.purgedDry || (target != null && purged >= target - 1e-9);
+  const ddOk = ev.method !== 'lowflow' || dd == null || dd <= S.crit.drawdown + 1e-9;
+  const lastFlow = [...rs].reverse().map(r => num(r.flow)).find(v => v != null && v > 0);
+  const flow = ev.method === 'bailer' ? null : (lastFlow ?? (num(ev.flowRate) > 0 ? num(ev.flowRate) : null));
+  const mins = target != null && flow ? target / flow : null;
+  const remain = target != null && flow ? Math.max(0, target - purged) / flow : null;
+  let finish = null;
+  if (remain != null && last && /^\d{1,2}:\d{2}$/.test(last.t || '')) { const [hh, mm] = last.t.split(':').map(Number), m = hh * 60 + mm + Math.round(remain); finish = `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; }
+  return {col, per, vol, n, target, bails, purged, dd, st, volOk, ddOk, flow, mins, remain, finish, ready: (st.ok || !!ev.purgedDry) && volOk};
+}
+
+/* ---------- pictures ---------- */
+function wellSvg(w, dtw, pump) {
+  const D = num(w.depth);
+  if (!D) return '<p class="muted">ใส่ความลึกบ่อเพื่อแสดงภาพตัดขวาง</p>';
+  const y0 = 34, y1 = 330, Y = v => y0 + Math.min(Math.max(v, 0), D) / D * (y1 - y0), cx = 80, cw = 32, L = cx - cw / 2, R = cx + cw / 2;
+  const t = num(w.scrTop), b = num(w.scrBot);
+  let s = `<svg viewBox="0 0 300 350" class="well" role="img" aria-label="ภาพตัดขวางบ่อ ${esc(w.code)}"><defs><pattern id="scr" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="currentColor" stroke-width="1.4"/></pattern><pattern id="soil" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" stroke="var(--line)" stroke-width="2.4"/></pattern></defs><g style="color:var(--ink)">`;
+  s += `<rect x="18" y="${y0}" width="${L - 18}" height="${y1 - y0 + 10}" fill="url(#soil)"/><rect x="${R}" y="${y0}" width="${150 - R}" height="${y1 - y0 + 10}" fill="url(#soil)"/>`;
+  if (dtw != null && dtw < D) s += `<rect x="${L}" y="${Y(dtw)}" width="${cw}" height="${y1 - Y(dtw)}" fill="var(--water)"/><line x1="${L - 10}" x2="${R + 10}" y1="${Y(dtw)}" y2="${Y(dtw)}" stroke="var(--water)" stroke-width="2"/><path d="M${R + 14} ${Y(dtw) - 9}l6 0l-3 6z" fill="var(--water)"/>`;
+  if (t != null && b != null && b > t) s += `<rect x="${L - 3}" y="${Y(t)}" width="6" height="${Y(b) - Y(t)}" fill="url(#scr)"/><rect x="${R - 3}" y="${Y(t)}" width="6" height="${Y(b) - Y(t)}" fill="url(#scr)"/>`;
+  s += `<path d="M${L} ${y0 - 14}V${y1}H${R}V${y0 - 14}" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="${L - 3}" y="${y0 - 18}" width="${cw + 6}" height="5" rx="2" fill="currentColor"/><line x1="10" x2="160" y1="${y0}" y2="${y0}" stroke="currentColor" stroke-width="1.5"/>`;
+  if (pump != null && pump < D) s += `<line x1="${cx}" x2="${cx}" y1="${y0 - 14}" y2="${Y(pump) - 9}" stroke="var(--field)" stroke-width="3"/><rect x="${cx - 7}" y="${Y(pump) - 9}" width="14" height="18" rx="3" fill="var(--field)" stroke="currentColor"/>`;
+  const labs = [[0, `ปากบ่อ (TOC) 0 ${ul('len')}`, false]];
+  if (dtw != null) labs.push([dtw, `ระดับน้ำ ${show('len', dtw)}`, true]);
+  if (t != null && b != null) labs.push([(t + b) / 2, `ท่อกรอง ${showN('len', t, 1)}–${show('len', b, 1)}`, false]);
+  if (pump != null) labs.push([pump, `ปั๊ม ${show('len', pump, 1)}`, false]);
+  labs.push([D, `ก้นบ่อ ${show('len', D)}`, false]);
+  labs.sort((a, c) => a[0] - c[0]);
+  let prev = -99;
+  for (const [v, txt, strong] of labs) {
+    const yy = Y(v), ly = Math.max(yy + 4, prev + 17); prev = ly;
+    s += `<path d="M${R + 6} ${yy}L${166} ${ly - 4}H${172}" fill="none" stroke="var(--line)"/><text x="176" y="${ly}" font-size="11.5" fill="${strong ? 'var(--water)' : 'currentColor'}" font-weight="${strong ? 700 : 400}">${esc(txt)}</text>`;
+  }
+  return s + '</g></svg>';
+}
+let ro = null;
+function drawTrend() {
+  const s = document.getElementById('trend');
+  if (ro) { ro.disconnect(); ro = null; }
+  if (!s) return;
+  const pts = JSON.parse(s.dataset.pts || '[]');
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+    const m = {l: 46, r: 16, t: 14, b: 30}, xs = pts.map(p => new Date(p.d).getTime()), ys = pts.map(p => p.v);
+    let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 0.5) { lo -= 0.25; hi += 0.25; }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs) || x0 + 1;
+    const X = t => m.l + (x1 === x0 ? (W - m.l - m.r) / 2 : (t - x0) / (x1 - x0) * (W - m.l - m.r));
+    const Yv = v => m.t + (v - lo) / (hi - lo) * (H - m.t - m.b);
+    let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="แนวโน้มระดับน้ำ">`;
+    for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3; o += `<line x1="${m.l}" x2="${W - m.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${Yv(v) + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${v.toFixed(1)}</text>`; }
+    o += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(xs[i]) + ' ' + Yv(p.v)).join('')}" fill="none" stroke="var(--water)" stroke-width="2.5"/>`;
+    pts.forEach((p, i) => { o += `<circle cx="${X(xs[i])}" cy="${Yv(p.v)}" r="4.5" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>`; });
+    o += `<text x="${m.l}" y="${H - 8}" font-size="12" fill="var(--muted)">${esc(thDay(pts[0].d))}</text>`;
+    if (pts.length > 1 && W > 360) o += `<text x="${W - m.r}" y="${H - 8}" text-anchor="end" font-size="12" fill="var(--muted)">${esc(thDay(pts[pts.length - 1].d))}</text>`;
+    s.innerHTML = o + '</svg>';
+  };
+  ro = new ResizeObserver(draw); ro.observe(s);
+}
+
+
+/* ---------- coordinates ---------- */
+function parseLatLon(txt) {
+  const s = String(txt || '').trim(); if (!s) return null;
+  const dms = [...s.matchAll(/(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*([\d.]+)\s*(?:["″]|'')?\s*([NSEW])/gi)];
+  if (dms.length >= 2) {
+    const v = dms.slice(0, 2).map(m => { let d = +m[1] + +m[2] / 60 + +m[3] / 3600; if (/[SW]/i.test(m[4])) d = -d; return [d, m[4].toUpperCase()]; });
+    const lat = v.find(x => /[NS]/.test(x[1])), lon = v.find(x => /[EW]/.test(x[1]));
+    if (lat && lon) return [lat[0], lon[0]];
+  }
+  const m = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) || s.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);
+  if (!m) return null;
+  const lat = +m[1], lon = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : null;
+}
+const distM = (a, b, c, d) => { const r = x => x * Math.PI / 180, R = 6371000, dl = r(c - a), dn = r(d - b); const q = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(q)); };
+const mapLink = (lat, lon) => num(lat) != null && num(lon) != null ? `<a class="btn ghost" style="padding-inline:0" href="https://www.google.com/maps?q=${num(lat)},${num(lon)}" target="_blank" rel="noopener">ดูตำแหน่งบนแผนที่ ↗</a>` : '';
+const coordTools = (pre, lock, lat, lon) => `<div class="wide coord"><div class="bar"><button class="btn blue" type="button" data-act="gps" data-id="${pre}"${lock ? ' disabled' : ''}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-5 5-9A5 5 0 0 0 3 6c0 4 5 9 5 9z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="6" r="1.8" fill="currentColor"/></svg>ใช้ GPS มือถือ</button>${mapLink(lat, lon)}</div>
+  <label class="f" style="margin-top:10px">หรือวางพิกัด / ลิงก์จาก Google Maps<input id="${pre}-paste" type="text" inputmode="text" placeholder="เช่น 14.37210, 99.88620 หรือ 14°22'19.6&quot;N 99°53'10.3&quot;E"${lock ? ' disabled' : ''}></label><p class="small muted" id="${pre}-gpsmsg" style="margin:4px 0 0"></p></div>`;
+function fillCoord(pre, lat, lon, note) {
+  const a = document.getElementById(pre + '-lat'), b = document.getElementById(pre + '-lon'), msg = document.getElementById(pre + '-gpsmsg');
+  if (!a || !b) return;
+  a.value = lat.toFixed(6); b.value = lon.toFixed(6);
+  if (msg) msg.textContent = note || '';
+  if (pre === 'e') { const ev = curEv(); if (ev) { ev.lat = +lat.toFixed(6); ev.lon = +lon.toFixed(6); putEv(ev); } }
+  if (lat < 5 || lat > 21 || lon < 97 || lon > 106) toast('พิกัดอยู่นอกประเทศไทย ตรวจสอบละติจูด/ลองจิจูดอีกครั้ง'); else toast('ใส่พิกัดแล้ว ' + (note || ''));
+}
+function useGps(pre) {
+  const msg = document.getElementById(pre + '-gpsmsg'), fail = () => { if (msg) msg.textContent = (typeof claude !== 'undefined' ? 'หน้านี้ใช้ GPS ไม่ได้ (เบราว์เซอร์ใน claude.ai ปิดการเข้าถึงตำแหน่งของหน้าเว็บ)' : 'ยังหาตำแหน่งไม่ได้ ตรวจว่าเปิด GPS และอนุญาตให้เว็บนี้เข้าถึงตำแหน่งแล้ว ถ้ายังไม่ได้') + ' ให้เปิดแอปแผนที่ในมือถือ กดค้างที่ตำแหน่งปัจจุบันเพื่อคัดลอกพิกัด แล้ววางในช่องด้านบน'; document.getElementById(pre + '-paste')?.focus(); };
+  if (!navigator.geolocation) return fail();
+  if (msg) msg.textContent = 'กำลังหาตำแหน่ง…';
+  try { navigator.geolocation.getCurrentPosition(p => fillCoord(pre, p.coords.latitude, p.coords.longitude, `ความคลาดเคลื่อน ±${Math.round(p.coords.accuracy)} ม.`), fail, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}); } catch (e) { fail(); }
+}
+/* ---------- views ---------- */
+const wellOf = ev => S.wells[ev.wellId] || {code: '(ไม่พบบ่อ)'};
+const evsOf = wid => Object.entries(S.events).filter(([, e]) => e.wellId === wid).sort((a, b) => String(b[1].startedAt).localeCompare(String(a[1].startedAt)));
+const sampleTag = o => o && o.sample ? ' <span class="tag sample">ข้อมูลตัวอย่าง</span>' : '';
+const opt = (list, v) => list.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+const ro_ = locked => locked ? ' disabled' : '';
+
+function vWells() {
+  const q = S.q.trim().toLowerCase();
+  const list = Object.entries(S.wells).filter(([, w]) => !q || [w.code, w.name, w.project, w.province, w.amphoe, w.tambon].join(' ').toLowerCase().includes(q)).sort((a, b) => String(a[1].code).localeCompare(String(b[1].code)));
+  const cards = list.map(([id, w]) => {
+    const last = evsOf(id)[0];
+    return `<button class="card" data-act="open-well" data-id="${esc(id)}"><div class="bar" style="justify-content:space-between"><span class="code">${esc(w.code)}</span>${last ? `<span class="tag ${esc(last[1].status)}">${esc(STATUS[last[1].status] || '')}</span>` : '<span class="tag">ยังไม่เคยเก็บ</span>'}</div><div>${esc(w.name || '')}${sampleTag(w)}</div><div class="muted small">${esc([w.tambon, w.amphoe, w.province].filter(Boolean).join(' · '))}</div><dl class="kv" style="margin:10px 0 0"><dt>ท่อกรุ / ความลึก</dt><dd>${esc(fx(num(w.diam), 0))}" · ${esc(show('len', w.depth))}</dd><dt>เก็บล่าสุด</dt><dd>${last ? esc(thDay(last[1].startedAt)) : '–'}</dd><dt>ระดับน้ำล่าสุด</dt><dd>${last ? esc(show('len', last[1].dtw0)) : '–'}</dd></dl></button>`;
+  }).join('');
+  return `<div class="head"><div><h2>บ่อสังเกตการณ์</h2><p class="muted" style="margin:4px 0 0">${Object.keys(S.wells).length} บ่อในทะเบียน</p></div><button class="btn pri" data-act="new-well"${ro_(!S.canWrite)}>+ เพิ่มบ่อ</button></div>
+  <p><input class="search" id="q" type="search" placeholder="ค้นหารหัสบ่อ ชื่อ หรือพื้นที่" value="${esc(S.q)}" aria-label="ค้นหาบ่อ"></p>
+  ${list.length ? `<div class="cards">${cards}</div>` : `<div class="empty">${Object.keys(S.wells).length ? 'ไม่พบบ่อที่ตรงกับคำค้น' : 'ยังไม่มีบ่อในทะเบียน กด “เพิ่มบ่อ” เพื่อเริ่ม'}</div>`}`;
+}
+
+function vWellForm() {
+  const id = S.sel.editWell, w = (id && S.wells[id]) || {diam: 4, material: 'PVC'};
+  const F = (k, l, type = 'text', extra = '', cat) => `<label class="f">${l}<input id="w-${k}" name="${k}" type="${type}" value="${esc(cat ? inV(cat, w[k]) : (w[k] ?? ''))}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''}${extra}></label>`;
+  return `<button class="btn ghost back" data-act="back">← กลับ</button><h2 style="margin-bottom:16px">${id ? 'แก้ไขบ่อ ' + esc(w.code) : 'เพิ่มบ่อสังเกตการณ์'}</h2>
+  <form id="wellForm" class="panel"><div class="form">
+  ${F('code', 'รหัสบ่อ *', 'text', ' required')}${F('name', 'ชื่อบ่อ / ที่ตั้ง')}${F('project', 'โครงการ')}
+  ${F('province', 'จังหวัด')}${F('amphoe', 'อำเภอ')}${F('tambon', 'ตำบล')}
+  ${F('lat', 'ละติจูด (WGS84)', 'number')}${F('lon', 'ลองจิจูด (WGS84)', 'number')}${coordTools('w', false, w.lat, w.lon)}
+  <label class="f">ขนาดท่อกรุ (นิ้ว)<select id="w-diam" name="diam">${[1, 2, 3, 4, 5, 6, 8].map(d => `<option value="${d}"${num(w.diam) === d ? ' selected' : ''}>${d} นิ้ว (${esc(perLenTxt(d))})</option>`).join('')}</select></label>
+  ${F('depth', `ความลึกบ่อจาก TOC (${ul('len')}) *`, 'number', ' required', 'len')}${F('scrTop', `ท่อกรอง (เซาะร่อง) ด้านบน (${ul('len')})`, 'number', '', 'len')}${F('scrBot', `ท่อกรอง (เซาะร่อง) ด้านล่าง (${ul('len')})`, 'number', '', 'len')}
+  ${F('tocElev', 'ระดับ TOC (ม.รทก.)', 'number')}${F('material', 'วัสดุท่อกรุ')}
+  <label class="f wide">หมายเหตุ<textarea id="w-notes" name="notes">${esc(w.notes || '')}</textarea></label>
+  </div><div class="bar" style="margin-top:16px"><button class="btn pri" type="submit">บันทึกบ่อ</button>${id && S.admin ? '<button class="btn danger" type="button" data-act="del-well">ลบบ่อนี้</button>' : ''}</div></form>`;
+}
+
+function vWell() {
+  const id = S.sel.well, w = S.wells[id];
+  if (!w) return `<button class="btn ghost back" data-act="back">← กลับ</button><div class="empty">ไม่พบบ่อนี้</div>`;
+  const evs = evsOf(id), lastDtw = evs.length ? num(evs[0][1].dtw0) : null;
+  const pts = evs.filter(([, e]) => num(e.dtw0) != null && e.startedAt).map(([, e]) => ({d: e.startedAt, v: fromB('len', e.dtw0)})).reverse();
+  return `<button class="btn ghost back" data-act="back">← บ่อทั้งหมด</button>
+  <div class="head"><div><h2>${esc(w.code)}</h2><p class="muted" style="margin:4px 0 0">${esc(w.name || '')}${sampleTag(w)}</p></div><div class="bar"><button class="btn" data-act="edit-well" data-id="${esc(id)}"${ro_(!S.canWrite)}>แก้ไขข้อมูลบ่อ</button><button class="btn pri" data-act="start-event" data-id="${esc(id)}"${ro_(!S.canWrite)}>เริ่มเก็บตัวอย่าง</button></div></div>
+  <div class="split"><div>
+    <div class="panel"><h3>ประวัติการเก็บ</h3>${evs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>วันที่</th><th>วิธี</th><th class="n">ระดับน้ำ (${esc(ul('len'))})</th><th class="n">ตัวอย่าง</th><th>สถานะ</th></tr></thead><tbody>${evs.map(([eid, e]) => `<tr><td><button class="btn ghost" style="min-height:36px;padding:2px 0" data-act="open-event" data-id="${esc(eid)}">${esc(thDate(e.startedAt))}</button></td><td>${esc((METHODS[e.method] || [''])[0])}</td><td class="n">${esc(showN('len', e.dtw0))}</td><td class="n">${(e.samples || []).length}</td><td><span class="tag ${esc(e.status)}">${esc(STATUS[e.status] || '')}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">ยังไม่เคยเก็บตัวอย่างบ่อนี้</p>'}</div>
+    <div class="panel"><h3>ระดับน้ำจากปากบ่อ (${esc(ul('len'))}) ยิ่งต่ำยิ่งลึก</h3>${pts.length ? `<div class="fig" id="trend" data-pts="${esc(JSON.stringify(pts))}"></div>` : '<p class="muted">ยังไม่มีข้อมูลระดับน้ำ</p>'}</div>
+  </div><div>
+    <div class="panel">${wellSvg(w, lastDtw, null)}</div>
+    <div class="panel"><dl class="kv"><dt>โครงการ</dt><dd>${esc(w.project || '–')}</dd><dt>ที่ตั้ง</dt><dd>${esc([w.tambon, w.amphoe, w.province].filter(Boolean).join(' ') || '–')}</dd><dt>พิกัด</dt><dd>${num(w.lat) != null ? esc(fx(num(w.lat), 5) + ', ' + fx(num(w.lon), 5)) : '–'}</dd>${num(w.lat) != null ? `<dt></dt><dd>${mapLink(w.lat, w.lon)}</dd>` : ''}<dt>ท่อกรุ</dt><dd>${esc(fx(num(w.diam), 0))} นิ้ว ${esc(w.material || '')}</dd><dt>ปริมาตรน้ำในบ่อ</dt><dd>${esc(perLenTxt(w.diam))}</dd><dt>ความลึกบ่อ</dt><dd>${esc(show('len', w.depth))}</dd><dt>ช่วงท่อกรอง</dt><dd>${num(w.scrTop) != null ? esc(showN('len', w.scrTop, 1) + '–' + show('len', w.scrBot, 1)) : '–'}</dd><dt>ระดับ TOC</dt><dd>${num(w.tocElev) != null ? esc(fx(num(w.tocElev))) + ' ม.รทก.' : '–'}</dd></dl>${w.notes ? `<p class="small">${esc(w.notes)}</p>` : ''}</div>
+  </div></div>`;
+}
+
+function vEvents() {
+  const all = Object.entries(S.events).sort((a, b) => String(b[1].startedAt).localeCompare(String(a[1].startedAt)));
+  const list = all.filter(([, e]) => S.evFilter === 'all' || e.status === S.evFilter);
+  const chip = (k, l) => `<button class="btn${S.evFilter === k ? ' blue' : ''}" data-act="ev-filter" data-id="${k}">${l} (${k === 'all' ? all.length : all.filter(([, e]) => e.status === k).length})</button>`;
+  return `<div class="head"><div><h2>รอบการเก็บตัวอย่าง</h2><p class="muted" style="margin:4px 0 0">เริ่มรอบใหม่จากหน้าบ่อสังเกตการณ์</p></div></div>
+  <div class="bar" style="margin-bottom:14px">${chip('all', 'ทั้งหมด')}${chip('draft', 'ร่าง')}${chip('submitted', 'รออนุมัติ')}${chip('approved', 'อนุมัติแล้ว')}</div>
+  ${list.length ? `<div class="cards">${list.map(([id, e]) => { const w = wellOf(e), c = calc(e, w); return `<button class="card" data-act="open-event" data-id="${esc(id)}"><div class="bar" style="justify-content:space-between"><span class="code">${esc(w.code)}</span><span class="tag ${esc(e.status)}">${esc(STATUS[e.status] || '')}</span></div><div>${esc(thDate(e.startedAt))}${sampleTag(e)}</div><div class="muted small">${esc((METHODS[e.method] || ['ยังไม่เลือกวิธี'])[0])} · ${esc(e.team || 'ไม่ระบุทีม')}</div><dl class="kv" style="margin:10px 0 0"><dt>ค่าภาคสนาม</dt><dd>${(e.readings || []).length} ครั้ง ${c.ready ? '· คงที่แล้ว' : ''}</dd><dt>ตัวอย่าง</dt><dd>${(e.samples || []).length} ขวด</dd></dl></button>`; }).join('')}</div>` : '<div class="empty">ยังไม่มีรอบการเก็บในกลุ่มนี้</div>'}`;
+}
+
+function vEvent() {
+  const id = S.sel.event, ev = S.events[id];
+  if (!ev) return `<button class="btn ghost back" data-act="back">← กลับ</button><div class="empty">ไม่พบรอบการเก็บนี้</div>`;
+  const w = wellOf(ev), c = calc(ev, w), lock = ev.status !== 'draft' || !S.canWrite, step = S.sel.step;
+  const names = ['ข้อมูลทั่วไป', 'สูบน้ำทิ้ง', 'ค่าภาคสนาม', 'ตัวอย่าง', 'สรุปและส่ง'];
+  const done = [num(ev.dtw0) != null, !!ev.method, c.ready, (ev.samples || []).length > 0, ev.status !== 'draft'];
+  let body = '';
+  const F = (k, l, type = 'number', extra = '', cat) => `<label class="f">${l}<input id="e-${k}" data-f="${k}"${cat ? ` data-u="${cat}"` : ''} type="${type}" value="${esc(cat ? inV(cat, ev[k]) : (ev[k] ?? ''))}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''}${ro_(lock)}${extra}></label>`;
+  const S_ = (k, l, list) => `<label class="f">${l}<select id="e-${k}" data-f="${k}"${ro_(lock)}><option value="">– เลือก –</option>${opt(list, ev[k])}</select></label>`;
+  const bigCalc = `<div class="big"><div><small>ความสูงน้ำในบ่อ</small><strong>${esc(showN('len', c.col))} <span>${esc(ul('len'))}</span></strong></div><div><small>ปริมาตรบ่อ 1 เท่า</small><strong>${esc(showN('vol', c.vol))} <span>${esc(ul('vol'))}</span></strong></div>${ev.method !== 'lowflow' ? `<div class="hl"><small>ต้องสูบทิ้ง ${esc(c.n)} เท่า</small><strong>${esc(showN('vol', c.target))} <span>${esc(ul('vol'))}</span></strong></div>` : ''}${ev.method === 'volume' ? `<div><small>เวลาสูบ ${esc(c.n)} เท่า${c.flow ? ` ที่ ${esc(showN('flow', c.flow))} ${esc(ul('flow'))}` : ''}</small><strong style="white-space:normal">${c.mins != null ? esc(dur(c.mins)) : '–'}</strong>${c.mins == null ? '<small>ใส่อัตราสูบเพื่อคำนวณเวลา</small>' : ''}</div>` : ''}${ev.method === 'bailer' ? `<div><small>จำนวนครั้งที่ต้องตัก</small><strong>${c.bails ?? '–'} <span>ครั้ง</span></strong></div>` : ''}</div>`;
+  if (step === 0) {
+    body = `<div class="split"><div class="panel"><div class="form">
+      ${F('startedAt', 'วันเวลาเริ่ม', 'datetime-local')}${F('team', 'ทีมภาคสนาม / ผู้เก็บ', 'text')}
+      ${S_('weather', 'สภาพอากาศ', ['แดดจัด', 'มีเมฆ', 'ฝนตก', 'หลังฝนตก', 'ลมแรง'])}${S_('wellCond', 'สภาพบ่อ', ['ปกติ', 'ฝาบ่อชำรุด', 'ไม่มีกุญแจ/ล็อกเสีย', 'มีน้ำผิวดินเข้าบ่อ', 'ท่อกรุเสียหาย'])}
+      ${F('dtw0', `ระดับน้ำก่อนสูบ DTW จาก TOC (${ul('len')}) *`, 'number', '', 'len')}${F('depthMeas', `ความลึกบ่อที่วัดได้ (${ul('len')})`, 'number', '', 'len')}
+      ${F('lat', 'ละติจูด ณ จุดเก็บ')}${F('lon', 'ลองจิจูด ณ จุดเก็บ')}${coordTools('e', lock, ev.lat, ev.lon)}
+      ${num(ev.lat) != null && num(ev.lon) != null && num(w.lat) != null && num(w.lon) != null && distM(num(w.lat), num(w.lon), num(ev.lat), num(ev.lon)) > 50 ? `<div class="status wait wide">จุดเก็บห่างจากพิกัดบ่อในทะเบียน ${esc(Math.round(distM(num(w.lat), num(w.lon), num(ev.lat), num(ev.lon))).toLocaleString('th-TH'))} ม. ตรวจว่าอยู่ถูกบ่อ</div>` : ''}
+      <label class="f wide">หมายเหตุสภาพบ่อ<textarea id="e-condNote" data-f="condNote"${ro_(lock)}>${esc(ev.condNote || '')}</textarea></label></div>
+      ${num(ev.dtw0) != null && num(w.depth) != null && num(ev.dtw0) >= num(w.depth) ? '<div class="status bad" style="margin-top:12px">ระดับน้ำลึกกว่าความลึกบ่อ ตรวจค่าที่กรอกอีกครั้ง</div>' : ''}
+      ${num(ev.depthMeas) != null && num(w.depth) != null && num(w.depth) - num(ev.depthMeas) > 0.5 ? `<div class="status wait" style="margin-top:12px">ความลึกที่วัดได้ตื้นกว่าทะเบียน ${esc(show('len', num(w.depth) - num(ev.depthMeas)))} อาจมีตะกอนสะสมก้นบ่อ</div>` : ''}
+      </div><div class="panel">${wellSvg(w, num(ev.dtw0), ev.method === 'lowflow' ? num(ev.pumpDepth) : null)}${bigCalc}</div></div>`;
+  } else if (step === 1) {
+    body = `<div class="split"><div><div class="methods">${Object.entries(METHODS).map(([k, [t, d]]) => `<button class="method" data-act="method" data-id="${k}" aria-pressed="${ev.method === k}"${ro_(lock)}><b>${esc(t)}</b><span class="muted small">${esc(k === 'lowflow' ? `สูบช้า ${showN('flow', 0.1)}–${showN('flow', 0.5)} ${ul('flow')} จนค่าคงที่ ระดับน้ำลดไม่เกิน ${show('len', S.crit.drawdown)}` : d)}</span></button>`).join('')}</div>
+      <div class="panel" style="margin-top:16px"><div class="form">
+      ${ev.method === 'volume' ? F('nVol', 'จำนวนเท่าของปริมาตรบ่อ', 'number', ' min="1"') + F('flowRate', `อัตราสูบ (${ul('flow')})`, 'number', '', 'flow') + F('pumpType', 'ชนิดปั๊ม', 'text') : ''}
+      ${ev.method === 'lowflow' ? F('pumpDepth', `ความลึกปลายท่อดูดปั๊ม (${ul('len')})`, 'number', '', 'len') + F('flowRate', `อัตราสูบ (${ul('flow')})`, 'number', '', 'flow') + F('pumpType', 'ชนิดปั๊ม', 'text') : ''}
+      ${ev.method === 'bailer' ? F('bailerVol', `ปริมาตร Bailer (${ul('vol')})`, 'number', '', 'vol') + F('nVol', 'จำนวนเท่าของปริมาตรบ่อ', 'number', ' min="1"') + S_('bailerType', 'ชนิด Bailer', ['ใช้แล้วทิ้ง (PE)', 'สเตนเลส ล้างแล้ว', 'เทฟลอน ล้างแล้ว']) : ''}
+      ${!ev.method ? '<p class="muted wide">เลือกวิธีสูบน้ำทิ้งด้านบน</p>' : ''}
+      <label class="f chk wide"><input type="checkbox" id="e-purgedDry" data-f="purgedDry"${ev.purgedDry ? ' checked' : ''}${ro_(lock)}> บ่อแห้งระหว่างสูบ (purged dry)</label>
+      ${ev.purgedDry ? F('recoveryMin', 'เวลารอน้ำคืนตัว (นาที)') : ''}</div>
+      ${ev.method === 'lowflow' && num(ev.flowRate) != null && (num(ev.flowRate) < 0.1 || num(ev.flowRate) > 0.5) ? `<div class="status wait" style="margin-top:12px">อัตราสูบอยู่นอกช่วง Low-flow ${esc(showN('flow', 0.1))}–${esc(showN('flow', 0.5))} ${esc(ul('flow'))}</div>` : ''}
+      ${ev.method === 'lowflow' && num(ev.pumpDepth) != null && num(w.scrTop) != null && (num(ev.pumpDepth) < num(w.scrTop) || num(ev.pumpDepth) > num(w.scrBot)) ? '<div class="status wait" style="margin-top:12px">ปลายท่อดูดอยู่นอกช่วงท่อกรอง</div>' : ''}
+      </div></div><div class="panel">${wellSvg(w, num(ev.dtw0), ev.method === 'lowflow' ? num(ev.pumpDepth) : null)}${bigCalc}</div></div>`;
+  } else if (step === 2) {
+    const rs = ev.readings || [], st = c.st;
+    const msg = c.ready ? ['ok', 'พร้อมเก็บตัวอย่าง', ev.purgedDry && !st.ok ? 'บ่อแห้งระหว่างสูบ เก็บตัวอย่างหลังน้ำคืนตัว' : `ค่าคงที่ ${st.streak} ครั้งติดกัน${ev.method !== 'lowflow' ? ' และสูบครบปริมาตร' : ''}`]
+      : ['wait', 'ยังไม่พร้อมเก็บตัวอย่าง', [!st.ok ? `ค่าคงที่ ${st.streak} จาก ${S.crit.n} ครั้งติดกัน` : '', !c.volOk ? `สูบแล้ว ${showN('vol', c.purged)} จาก ${show('vol', c.target)}` : ''].filter(Boolean).join(' · ')];
+    const pct = c.target ? Math.min(100, c.purged / c.target * 100) : 0;
+    const R = (k, l) => `<label class="f">${l}<input id="r-${k}" type="number" step="any" inputmode="decimal"${ro_(lock)}></label>`;
+    body = `<div class="status ${msg[0]}"><div>${esc(msg[1])}<p>${esc(msg[2])}</p></div></div>
+      ${ev.method !== 'lowflow' && c.target ? `<div class="prog" aria-label="ปริมาตรที่สูบแล้ว"><i style="width:${pct.toFixed(1)}%"></i></div><p class="small muted" style="margin:0 0 12px">สูบแล้ว ${esc(showN('vol', c.purged))} / ${esc(show('vol', c.target))}${c.remain != null && c.remain > 0 ? ` · เหลืออีกประมาณ ${esc(dur(c.remain))}${c.finish ? ` (ครบประมาณ ${esc(c.finish)} น.)` : ''}` : ''}</p>` : ''}
+      ${!c.ddOk ? `<div class="status bad" style="margin:12px 0">ระดับน้ำลดลง ${esc(show('len', c.dd))} เกินเกณฑ์ ${esc(show('len', S.crit.drawdown))} ลดอัตราสูบ</div>` : ''}
+      <div class="panel" style="margin-top:12px"><h3 style="margin-bottom:10px">บันทึกค่าครั้งที่ ${rs.length + 1}</h3><div class="form">
+      <label class="f">เวลา<input id="r-t" type="time" value="${esc(nowLocal().slice(11))}"${ro_(lock)}></label>
+      ${ev.method === 'bailer' ? R('bails', 'ตักสะสม (ครั้ง)') : R('vol', `ปริมาตรสะสม (${ul('vol')})`)}
+      ${ev.method !== 'bailer' ? R('flow', `อัตราสูบ (${ul('flow')})`) : ''}${R('dtw', `ระดับน้ำ DTW (${ul('len')})`)}
+      ${R('ph', 'pH')}${R('ec', `EC (${ul('ec')})`)}${R('temp', `อุณหภูมิ (${ul('temp')})`)}${R('do', 'DO (mg/L)')}${R('orp', 'ORP (mV)')}${R('turb', 'ความขุ่น (NTU)')}${R('tds', 'TDS (mg/L)')}
+      </div><div class="bar" style="margin-top:14px"><button class="btn pri" data-act="add-reading"${ro_(lock)}>บันทึกค่า</button><span class="small muted">เทียบกับครั้งก่อนตามเกณฑ์ในหน้าตั้งค่า</span></div></div>
+      <div class="panel scroll"><table><thead><tr><th>#</th><th>เวลา</th><th class="n">${ev.method === 'bailer' ? 'ตัก' : esc(ul('vol'))}</th><th class="n">DTW<br>${esc(ul('len'))}</th>${PARAMS.map(([p, l, u]) => { u = p === 'ec' || p === 'temp' ? ul(p) : u; return `<th class="n">${esc(l)}${u ? '<br>' + esc(u) : ''}</th>`; }).join('')}<th class="n">TDS</th><th></th></tr></thead><tbody>
+      ${rs.map((r, i) => { const fl = st.flags[i]; return `<tr><td>${i + 1}</td><td>${esc(r.t || '')}</td><td class="n">${esc(ev.method === 'bailer' ? (r.bails ?? '–') : showN('vol', r.vol))}</td><td class="n">${esc(showN('len', r.dtw))}</td>${PARAMS.map(([p]) => { const ok = fl ? fl.res[p] : null; const v = p === 'ec' || p === 'temp' ? showN(p, r[p]) : (num(r[p]) == null ? '–' : r[p]); return `<td class="n${ok === true ? ' y' : ok === false ? ' x' : ''}">${esc(v)}</td>`; }).join('')}<td class="n">${esc(num(r.tds) ?? '–')}</td><td>${lock ? '' : `<button class="btn ghost danger" style="min-height:34px;padding:2px 6px" data-act="del-reading" data-id="${esc(r.id)}" aria-label="ลบค่าครั้งที่ ${i + 1}">ลบ</button>`}</td></tr>`; }).join('') || `<tr><td colspan="${PARAMS.length + 6}" class="muted">ยังไม่มีค่าภาคสนาม</td></tr>`}
+      </tbody></table><p class="small muted">สีเขียว = อยู่ในเกณฑ์เมื่อเทียบกับครั้งก่อน · สีแดง = เกินเกณฑ์</p></div>`;
+  } else if (step === 3) {
+    const ss = ev.samples || [], cm = cocMap(), cocOf = s => cm[id + '|' + s.id] || s.cocId;
+    body = `${!c.ready ? '<div class="status wait" style="margin-bottom:12px">ค่าภาคสนามยังไม่ผ่านเกณฑ์ความคงที่ บันทึกตัวอย่างได้ แต่จะมีหมายเหตุในรายงาน</div>' : ''}
+      <div class="panel"><h3 style="margin-bottom:10px">เพิ่มขวดตัวอย่าง</h3><div class="form">
+      <label class="f">ประเภท<select id="s-type"${ro_(lock)}>${Object.entries(STYPES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="f">เวลาเก็บ<input id="s-time" type="time" value="${esc(nowLocal().slice(11))}"${ro_(lock)}></label>
+      <label class="f">ภาชนะ<select id="s-cont"${ro_(lock)}>${opt(CONTAINERS)}</select></label>
+      <label class="f">ปริมาตรขวด (${esc(ul('bottle'))})<input id="s-vol" type="number" step="any" inputmode="decimal"${ro_(lock)}></label>
+      <label class="f">สารรักษาสภาพ<select id="s-pres"${ro_(lock)}>${opt(PRES)}</select></label>
+      <label class="f chk"><input type="checkbox" id="s-filt"${ro_(lock)}> กรอง 0.45 µm</label>
+      <div class="wide"><span class="small muted">พารามิเตอร์ที่ส่งวิเคราะห์</span><div class="chips" style="margin-top:6px">${ANALYSES.map((a, i) => `<label><input type="checkbox" id="s-an-${i}" value="${esc(a)}"${ro_(lock)}>${esc(a)}</label>`).join('')}</div></div>
+      </div><div class="bar" style="margin-top:14px"><button class="btn pri" data-act="add-sample"${ro_(lock)}>เพิ่มตัวอย่าง</button><span class="small muted">รหัสตัวอย่างสร้างให้อัตโนมัติ Duplicate ใช้รหัสปิดบัง</span></div></div>
+      <div class="panel scroll"><table class="stack"><thead><tr><th>รหัสตัวอย่าง</th><th>ประเภท</th><th>เวลา</th><th>ภาชนะ / สารรักษาสภาพ</th><th>วิเคราะห์</th><th>ใบนำส่ง</th><th></th></tr></thead><tbody>
+      ${ss.map(s => `<tr><td><b>${esc(s.code)}</b></td><td>${esc(STYPES[s.type] || s.type)}${s.parent ? '<br><span class="small muted">คู่กับ ' + esc((ss.find(x => x.id === s.parent) || {}).code || '') + '</span>' : ''}</td><td>${esc(s.time || '')}</td><td>${esc(s.container)}${num(s.volMl) != null ? ' · ' + esc(show('bottle', s.volMl)) : ''}<br><span class="small muted">${esc(s.pres)}${s.filtered ? ' · กรองแล้ว' : ''}</span></td><td>${esc((s.analyses || []).join(', ') || '–')}</td><td>${cocOf(s) && S.coc[cocOf(s)] ? esc(S.coc[cocOf(s)].code) : '–'}</td><td>${lock || cocOf(s) ? '' : `<button class="btn ghost danger" style="min-height:34px;padding:2px 6px" data-act="del-sample" data-id="${esc(s.id)}">ลบ</button>`}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ยังไม่มีตัวอย่าง</td></tr>'}</tbody></table></div>`;
+  } else {
+    const ss = ev.samples || [], qc = ss.filter(s => s.type !== 'normal').length;
+    const issues = [num(ev.dtw0) == null && 'ยังไม่ได้บันทึกระดับน้ำก่อนสูบ', !ev.method && 'ยังไม่ได้เลือกวิธีสูบน้ำทิ้ง', !c.ready && 'ค่าภาคสนามยังไม่ผ่านเกณฑ์ความคงที่', !ss.length && 'ยังไม่มีตัวอย่าง'].filter(Boolean);
+    body = `<div class="split"><div class="panel"><dl class="kv"><dt>บ่อ</dt><dd>${esc(w.code)}</dd><dt>เริ่ม</dt><dd>${esc(thDate(ev.startedAt))}</dd><dt>ทีม</dt><dd>${esc(ev.team || '–')}</dd><dt>วิธีสูบน้ำทิ้ง</dt><dd>${esc((METHODS[ev.method] || ['–'])[0])}</dd><dt>ระดับน้ำก่อนสูบ</dt><dd>${esc(show('len', ev.dtw0))}</dd><dt>ปริมาตรบ่อ</dt><dd>${esc(show('vol', c.vol))}</dd><dt>สูบทิ้งแล้ว</dt><dd>${esc(show('vol', c.purged))}</dd><dt>ค่าภาคสนาม</dt><dd>${(ev.readings || []).length} ครั้ง · คงที่ ${c.st.streak} ครั้งติดกัน</dd><dt>ตัวอย่าง</dt><dd>${ss.length} ขวด (QA/QC ${qc})</dd><dt>สถานะ</dt><dd><span class="tag ${esc(ev.status)}">${esc(STATUS[ev.status])}</span></dd></dl>
+      <label class="f" style="margin-top:14px">หมายเหตุรอบการเก็บ<textarea id="e-notes" data-f="notes"${ro_(lock)}>${esc(ev.notes || '')}</textarea></label></div>
+      <div class="panel">${issues.length ? `<div class="status wait"><div>ตรวจก่อนส่ง<p>${issues.map(esc).join('<br>')}</p></div></div>` : '<div class="status ok"><div>ข้อมูลครบ พร้อมส่ง</div></div>'}
+      <div class="bar" style="margin-top:16px">
+      ${ev.status === 'draft' ? `<button class="btn pri" data-act="submit-event"${ro_(!S.canWrite)}>ส่งให้หัวหน้าตรวจ</button>` : ''}
+      ${ev.status === 'submitted' && S.admin ? '<button class="btn blue" data-act="approve-event">อนุมัติ</button>' : ''}
+      ${ev.status !== 'draft' && (S.admin || (ev.status === 'submitted' && ev.createdBy === S.me)) ? '<button class="btn" data-act="reopen-event">เปิดแก้ไขอีกครั้ง</button>' : ''}
+      ${ev.status === 'draft' && S.canWrite ? '<button class="btn danger" data-act="del-event">ลบรอบนี้</button>' : ''}</div>
+      ${ev.status === 'submitted' && !S.admin ? '<p class="small muted">รอหัวหน้าโครงการ (ผู้มีสิทธิ์แก้ไขหน้านี้) อนุมัติ</p>' : ''}</div></div>`;
+  }
+  return `<button class="btn ghost back" data-act="back">← กลับ</button>
+  <div class="head"><div><h2>${esc(w.code)} · ${esc(thDate(ev.startedAt))}</h2><p class="muted" style="margin:4px 0 0">${esc(w.name || '')} <span class="tag ${esc(ev.status)}">${esc(STATUS[ev.status])}</span>${sampleTag(ev)}</p></div></div>
+  <details class="units"><summary>หน่วย: ${['vol', 'flow', 'len', 'temp', 'ec'].map(c => esc(ul(c))).join(' · ')}</summary><div class="form" style="margin-top:10px">${['vol', 'flow', 'len', 'temp', 'ec', 'bottle'].map(unitSel).join('')}</div><p class="small muted" style="margin:8px 0 0">เปลี่ยนเฉพาะการแสดงผลและการกรอกของคุณ ข้อมูลในฐานข้อมูลเก็บเป็นหน่วยมาตรฐานเสมอ</p></details>
+  <nav class="steps" aria-label="ขั้นตอน">${names.map((n, i) => `<button data-act="step" data-id="${i}"${i === step ? ' aria-current="step"' : ''} class="${done[i] ? 'done' : ''}"><b>${done[i] ? '✓' : i + 1}</b>${esc(n)}</button>`).join('')}</nav>
+  ${body}
+  <div class="bar" style="margin-top:18px;justify-content:space-between">${step > 0 ? `<button class="btn" data-act="step" data-id="${step - 1}">← ${esc(names[step - 1])}</button>` : '<span></span>'}${step < 4 ? `<button class="btn blue" data-act="step" data-id="${step + 1}">${esc(names[step + 1])} →</button>` : ''}</div>`;
+}
+
+function cocMap() { const m = {}; for (const [cid, k] of Object.entries(S.coc)) for (const r of (k.refs || [])) m[r] = cid; return m; }
+function allSamples() {
+  const out = [], cm = cocMap();
+  for (const [eid, e] of Object.entries(S.events)) for (const s of (e.samples || [])) out.push({eid, e, s, w: wellOf(e), cocId: cm[eid + '|' + s.id] || s.cocId || null});
+  return out.sort((a, b) => String(a.s.code).localeCompare(String(b.s.code)));
+}
+function vCoc() {
+  if (S.sel.coc) {
+    const k = S.coc[S.sel.coc];
+    if (!k) return `<button class="btn ghost back" data-act="back">← กลับ</button><div class="empty">ไม่พบใบนำส่ง</div>`;
+    const rows = allSamples().filter(x => x.cocId === S.sel.coc);
+    return `<button class="btn ghost back" data-act="back">← ใบนำส่งทั้งหมด</button>
+    <div class="head"><div><h2>${esc(k.code)}</h2><p class="muted" style="margin:4px 0 0">ส่ง ${esc(k.lab)} · ${rows.length} ขวด${sampleTag(k)}</p></div><div class="bar"><button class="btn pri" data-act="coc-dl">ดาวน์โหลดใบนำส่ง</button></div></div>
+    <div class="panel scroll"><table class="stack"><thead><tr><th>รหัสตัวอย่าง</th><th>บ่อ</th><th>วันเวลาเก็บ</th><th>ภาชนะ</th><th>สารรักษาสภาพ</th><th>วิเคราะห์</th></tr></thead><tbody>${rows.map(x => `<tr><td><b>${esc(x.s.code)}</b></td><td>${x.s.type === 'duplicate' ? '–' : esc(x.w.code)}</td><td>${esc(thDay(x.e.startedAt))} ${esc(x.s.time || '')}</td><td>${esc(x.s.container)}</td><td>${esc(x.s.pres)}${x.s.filtered ? ' · กรอง' : ''}</td><td>${esc((x.s.analyses || []).join(', '))}</td></tr>`).join('')}</tbody></table></div>
+    <form class="panel" id="cocRecv"><h3 style="margin-bottom:10px">การส่งมอบ</h3><div class="form">
+      <label class="f">ผู้ส่งมอบ<input value="${esc(k.relBy || '')}" disabled></label><label class="f">วันเวลาส่งมอบ<input value="${esc(thDate(k.relAt))}" disabled></label><label class="f">อุณหภูมิกล่องเย็น (${esc(ul('temp'))})<input value="${esc(inV('temp', k.coolerTemp))}" disabled></label>
+      <label class="f">ผู้รับ (ห้องปฏิบัติการ)<input id="k-recBy" value="${esc(k.recBy || '')}"${ro_(!S.canWrite)}></label><label class="f">วันเวลารับ<input id="k-recAt" type="datetime-local" value="${esc(k.recAt || '')}"${ro_(!S.canWrite)}></label>
+      </div><div class="bar" style="margin-top:14px"><button class="btn blue" type="submit"${ro_(!S.canWrite)}>บันทึกการรับตัวอย่าง</button>${S.admin ? '<button class="btn danger" type="button" data-act="del-coc">ยกเลิกใบนำส่ง</button>' : ''}</div></form>`;
+  }
+  const free = allSamples().filter(x => !x.cocId && x.e.status !== 'draft');
+  const list = Object.entries(S.coc).sort((a, b) => String(b[1].relAt).localeCompare(String(a[1].relAt)));
+  return `<div class="head"><div><h2>ใบนำส่งตัวอย่าง</h2><p class="muted" style="margin:4px 0 0">Chain of Custody · รวมตัวอย่างจากรอบที่ส่งแล้ว</p></div></div>
+  <div class="split"><div>${list.length ? `<div class="cards">${list.map(([id, k]) => `<button class="card" data-act="open-coc" data-id="${esc(id)}"><div class="bar" style="justify-content:space-between"><span class="code">${esc(k.code)}</span><span class="tag ${k.recBy ? 'approved' : 'submitted'}">${k.recBy ? 'แล็บรับแล้ว' : 'ระหว่างส่ง'}</span></div><div>${esc(k.lab)}${sampleTag(k)}</div><div class="muted small">${esc(thDate(k.relAt))} · ${allSamples().filter(x => x.cocId === id).length} ขวด</div></button>`).join('')}</div>` : '<div class="empty">ยังไม่มีใบนำส่ง</div>'}</div>
+  <form class="panel" id="cocForm"><h3 style="margin-bottom:10px">สร้างใบนำส่งใหม่</h3>
+  ${free.length ? `<div class="form"><label class="f wide">ห้องปฏิบัติการ *<input id="k-lab" required></label><label class="f">ผู้ส่งมอบ *<input id="k-relBy" required></label><label class="f">วันเวลาส่งมอบ<input id="k-relAt" type="datetime-local" value="${esc(nowLocal())}"></label><label class="f">อุณหภูมิกล่องเย็น (${esc(ul('temp'))})<input id="k-temp" type="number" step="any" inputmode="decimal"></label></div>
+  <p class="small muted" style="margin:14px 0 6px">เลือกตัวอย่าง (${free.length} ขวดยังไม่ได้นำส่ง)</p><div class="chips">${free.map(x => `<label><input type="checkbox" name="smp" value="${esc(x.eid + '|' + x.s.id)}" checked>${esc(x.s.code)}</label>`).join('')}</div>
+  <div class="bar" style="margin-top:14px"><button class="btn pri" type="submit"${ro_(!S.canWrite)}>สร้างใบนำส่ง</button></div>` : '<p class="muted">ไม่มีตัวอย่างที่รอนำส่ง ตัวอย่างจะขึ้นที่นี่เมื่อรอบการเก็บถูกส่งให้หัวหน้าตรวจแล้ว</p>'}</form></div>`;
+}
+
+function vExport() {
+  const nR = Object.values(S.events).reduce((a, e) => a + (e.readings || []).length, 0);
+  const item = (k, t, n, d) => `<div class="panel"><h3>${t}</h3><p class="muted small" style="margin:4px 0 12px">${d} · ${n} แถว</p><button class="btn pri" data-act="export" data-id="${k}">ดาวน์โหลด CSV</button> <button class="btn" data-act="copy" data-id="${k}">คัดลอก</button></div>`;
+  return `<div class="head"><div><h2>ส่งออกข้อมูล</h2><p class="muted" style="margin:4px 0 0">ไฟล์ CSV เปิดใน Excel ได้ (UTF-8 พร้อม BOM) ใช้หน่วยมาตรฐานเสมอ: ลิตร, ลิตร/นาที, เมตร, °C, µS/cm, มล. ตามชื่อคอลัมน์</p></div></div>
+  <div class="cards">${item('wells', 'ทะเบียนบ่อ', Object.keys(S.wells).length, 'รหัส ที่ตั้ง พิกัด โครงสร้างบ่อ')}${item('events', 'รอบการเก็บ', Object.keys(S.events).length, 'สรุปแต่ละรอบ ปริมาตร ค่าสุดท้าย สถานะ')}${item('readings', 'ค่าภาคสนาม', nR, 'ทุกครั้งที่อ่านค่า พร้อมผลเทียบเกณฑ์')}${item('samples', 'ตัวอย่าง', allSamples().length, 'ขวด ประเภท QA/QC ใบนำส่ง')}</div>`;
+}
+
+function vSettings() {
+  const c = S.crit, dis = ro_(!S.admin || !S.canWrite);
+  const uC = p => p === 'ec' || p === 'temp';
+  const row = (p, l, u) => `<tr><td>${esc(l)}</td><td class="n"><input id="c-${p}-abs" type="number" step="any" inputmode="decimal" value="${esc(uC(p) ? (c[p].abs == null ? '' : +dFromB(p, c[p].abs).toFixed(4)) : (c[p].abs ?? ''))}" style="max-width:110px"${dis} aria-label="${esc(l)} ค่าสัมบูรณ์"> ${esc(uC(p) ? ul(p) : u)}</td><td class="n"><input id="c-${p}-pct" type="number" step="any" inputmode="decimal" value="${esc(c[p].pct ?? '')}" style="max-width:110px"${dis} aria-label="${esc(l)} ร้อยละ"> %</td></tr>`;
+  return `<div class="head"><div><h2>ตั้งค่า</h2><p class="muted" style="margin:4px 0 0">${S.admin ? 'คุณแก้ไขเกณฑ์ได้ (ผู้ดูแล)' : 'เฉพาะผู้มีสิทธิ์แก้ไขหน้านี้ปรับเกณฑ์ได้'}</p></div></div>
+  <div class="panel" style="margin-bottom:16px"><h3>หน่วยที่ใช้กรอกและแสดงผล</h3><p class="small muted" style="margin:4px 0 12px">ตั้งค่าของคุณเอง ใช้ได้ทุกอุปกรณ์ที่เข้าด้วยบัญชีเดียวกัน คนอื่นในทีมเลือกหน่วยของตัวเองได้ ข้อมูลในฐานข้อมูลเก็บเป็นหน่วยมาตรฐาน</p><div class="form">${Object.keys(UNITS).map(unitSel).join('')}</div><div class="bar" style="margin-top:12px"><button class="btn" data-act="units-reset">ใช้หน่วยมาตรฐาน (ลิตร · ลิตร/นาที · ม. · °C · µS/cm)</button></div></div>
+  <div class="split"><form class="panel" id="critForm"><h3>เกณฑ์ความคงที่</h3><p class="small muted">เทียบค่าล่าสุดกับครั้งก่อน ผ่านเมื่อต่างไม่เกินค่าที่มากกว่าระหว่างค่าสัมบูรณ์กับร้อยละ</p>
+  <div class="scroll"><table><thead><tr><th>พารามิเตอร์</th><th class="n">± ค่าสัมบูรณ์</th><th class="n">± ร้อยละ</th></tr></thead><tbody>${PARAMS.map(([p, l, u]) => row(p, l, u)).join('')}</tbody></table></div>
+  <div class="form" style="margin-top:14px"><label class="f">ความขุ่นถือว่าผ่านเมื่อต่ำกว่า (NTU)<input id="c-floor" type="number" step="any" value="${esc(c.turb.floor ?? '')}"${dis}></label><label class="f">จำนวนครั้งติดกัน<input id="c-n" type="number" min="2" step="1" value="${esc(c.n)}"${dis}></label><label class="f">Low-flow ระดับน้ำลดได้ไม่เกิน (${esc(ul('len'))})<input id="c-dd" type="number" step="any" value="${esc(inV('len', c.drawdown))}"${dis}></label></div>
+  <div class="bar" style="margin-top:14px"><button class="btn pri" type="submit"${dis}>บันทึกเกณฑ์</button><button class="btn" type="button" data-act="crit-reset"${dis}>คืนค่าเริ่มต้น</button></div></form>
+  <div class="panel"><h3>การเชื่อมต่อ</h3><dl class="kv" style="margin-top:10px"><dt>โหมดข้อมูล</dt><dd>${S.mode === 'db' ? (FB ? 'Firebase (ทีมเห็นร่วมกัน)' : 'ฐานข้อมูลกลาง (ทีมเห็นร่วมกัน)') : S.mode === 'local' ? 'เครื่องนี้เท่านั้น' : 'กำลังเชื่อมต่อ'}</dd><dt>รายการรอซิงก์</dt><dd>${Object.keys(outbox).length}</dd><dt>สิทธิ์บันทึก</dt><dd>${S.canWrite ? 'ได้' : 'ดูอย่างเดียว'}</dd><dt>สิทธิ์อนุมัติ</dt><dd>${S.admin ? 'ได้' : 'ไม่ได้'}</dd></dl>
+  <p class="small muted">ข้อมูลที่บันทึกตอนออฟไลน์เก็บในเบราว์เซอร์นี้ก่อน และส่งเข้าฐานข้อมูลกลางเมื่อมีสัญญาณ อย่าล้างข้อมูลเบราว์เซอร์ขณะยังมีรายการรอซิงก์</p>
+  <button class="btn" data-act="sync-now"${ro_(!S.db)}>ซิงก์ตอนนี้</button>${FB && S.me ? `<h3 style="margin-top:20px">บัญชี</h3><dl class="kv" style="margin-top:8px"><dt>อีเมล</dt><dd>${esc(S.email)}</dd><dt>บทบาท</dt><dd>${esc(ROLES[S.role] || '–')}</dd></dl><button class="btn" style="margin-top:10px" data-act="signout">ออกจากระบบ</button>` : ''}</div></div>`;
+}
+
+
+/* ---------- sign-in, pending, user admin (Firebase mode) ---------- */
+const ROLES = {field:'เจ้าหน้าที่ภาคสนาม', manager:'หัวหน้าโครงการ', admin:'ผู้ดูแลระบบ'};
+function vLogin() {
+  const up = !!S.signup;
+  return `<div style="max-width:440px;margin:4vh auto 0"><h2>${up ? 'สร้างบัญชีใหม่' : 'เข้าสู่ระบบ'}</h2><p class="muted">${up ? 'หลังสร้างบัญชี ผู้ดูแลระบบต้องอนุมัติก่อนจึงจะเห็นและบันทึกข้อมูลได้' : 'ใช้อีเมลและรหัสผ่านที่ลงทะเบียนไว้'}</p>
+  <form id="loginForm" class="panel"><div class="form" style="grid-template-columns:1fr">
+  ${up ? '<label class="f">ชื่อ-นามสกุล<input id="l-name" autocomplete="name" required></label>' : ''}
+  <label class="f">อีเมล<input id="l-email" type="email" autocomplete="email" required value="${esc(S.lastEmail || '')}"></label>
+  <label class="f">รหัสผ่าน${up ? ' (อย่างน้อย 6 ตัวอักษร)' : ''}<input id="l-pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" required minlength="6"></label>
+  </div><div class="bar" style="margin-top:16px"><button class="btn pri" type="submit">${up ? 'สร้างบัญชี' : 'เข้าสู่ระบบ'}</button>${up ? '' : '<button class="btn ghost" type="button" data-act="forgot">ลืมรหัสผ่าน</button>'}</div>
+  <p class="small" id="l-msg" role="alert" style="color:var(--bad);margin:10px 0 0"></p></form>
+  <p style="text-align:center"><button class="btn ghost" data-act="toggle-signup">${up ? 'มีบัญชีแล้ว เข้าสู่ระบบ' : 'ยังไม่มีบัญชี สร้างบัญชีใหม่'}</button></p></div>`;
+}
+function vPending() {
+  if (S.mode === 'checking') return `<div class="empty" style="margin-top:6vh">กำลังตรวจสิทธิ์ของ ${esc(S.email)}…${S.offlineFirst ? '<br>ต้องต่ออินเทอร์เน็ตในการเข้าใช้ครั้งแรกของเครื่องนี้' : ''}</div>`;
+  return `<div style="max-width:480px;margin:4vh auto 0" class="panel"><h2>รออนุมัติสิทธิ์</h2><p>บัญชี <b>${esc(S.email)}</b> ส่งคำขอเข้าใช้งานแล้ว แจ้งผู้ดูแลระบบให้อนุมัติในเมนู “ผู้ใช้” เมื่ออนุมัติแล้วหน้านี้จะเปลี่ยนเองอัตโนมัติ</p><button class="btn" data-act="signout">ออกจากระบบ</button></div>`;
+}
+function vUsers() {
+  const reqs = Object.entries(S.requests || {}).filter(([u]) => !(S.users || {})[u]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const mem = Object.entries(S.users || {}).sort((a, b) => String(a[1].email).localeCompare(String(b[1].email)));
+  const sel = (uid, v) => `<select id="role-${esc(uid)}" data-role="${esc(uid)}" style="min-width:170px"${uid === S.me ? ' disabled' : ''}>${Object.entries(ROLES).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="head"><div><h2>ผู้ใช้</h2><p class="muted" style="margin:4px 0 0">อนุมัติคำขอและกำหนดบทบาท</p></div></div>
+  <div class="panel"><h3>คำขอเข้าใช้งาน (${reqs.length})</h3>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>ขอเมื่อ</th><th>บทบาท</th><th></th></tr></thead><tbody>${reqs.map(([u, r]) => `<tr><td>${esc(r.name || '–')}</td><td>${esc(r.email)}</td><td>${esc(thDate(r.at))}</td><td>${sel(u, 'field').replace(' data-role=', ' data-req=')}</td><td><button class="btn pri" data-act="approve-user" data-id="${esc(u)}">อนุมัติ</button> <button class="btn ghost danger" data-act="reject-user" data-id="${esc(u)}">ปฏิเสธ</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">ไม่มีคำขอใหม่</p>'}</div>
+  <div class="panel"><h3>สมาชิก (${mem.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>บทบาท</th><th></th></tr></thead><tbody>${mem.map(([u, m]) => `<tr><td>${esc(m.name || '–')}${u === S.me ? ' <span class="tag">คุณ</span>' : ''}</td><td>${esc(m.email || u)}</td><td>${sel(u, m.role)}</td><td>${u === S.me ? '' : `<button class="btn ghost danger" data-act="remove-user" data-id="${esc(u)}">นำออก</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <p class="small muted">เจ้าหน้าที่ภาคสนาม: บันทึกบ่อ รอบการเก็บ ตัวอย่าง ใบนำส่ง · หัวหน้าโครงการ: เพิ่มสิทธิ์อนุมัติรอบการเก็บ ลบบ่อ และปรับเกณฑ์ · ผู้ดูแลระบบ: เพิ่มสิทธิ์จัดการผู้ใช้</p></div>`;
+}
+
+/* ---------- Firebase ---------- */
+function fbAdapter() {
+  const {F, fdb} = FB, ref = p => F.doc(fdb, ...p.split('/'));
+  const wrap = s => ({id: s.id, exists: s.exists(), data: () => s.data(), metadata: s.metadata});
+  return {
+    doc: p => ({set: d => F.setDoc(ref(p), d), delete: () => F.deleteDoc(ref(p)), onSnapshot: (n, e) => F.onSnapshot(ref(p), {includeMetadataChanges: true}, s => n(wrap(s)), e)}),
+    collection: p => ({onSnapshot: (n, e) => F.onSnapshot(F.collection(fdb, ...p.split('/')), {includeMetadataChanges: true}, s => n({docs: s.docs.map(wrap), metadata: s.metadata}), e)})
+  };
+}
+async function initFirebase(cfg) {
+  S.mode = 'checking'; render();
+  try {
+    const [A, F, U] = await Promise.all(['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'].map(f => import('./vendor/firebase/' + f)));
+    const app = A.initializeApp(cfg);
+    let fdb;
+    try { fdb = F.initializeFirestore(app, {ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({tabManager: F.persistentMultipleTabManager()})}); }
+    catch (e) { fdb = F.initializeFirestore(app, {ignoreUndefinedProperties: true}); }
+    FB = {A, F, U, app, fdb, auth: U.getAuth(app)};
+    U.onAuthStateChanged(FB.auth, onUser);
+  } catch (e) { FB = null; S.mode = 'local'; render(); toast('เชื่อม Firebase ไม่ได้ ใช้งานแบบเก็บในเครื่องนี้แทน'); console.error(e); }
+}
+function stopListeners() { unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = []; }
+function onUser(user) {
+  stopListeners(); if (profileUnsub) { profileUnsub(); profileUnsub = null; } S.db = null; S.role = null; S.admin = false; S.superAdmin = false; S.users = {}; S.requests = {};
+  if (!user) { S.mode = 'auth'; S.me = null; S.email = ''; render(); return; }
+  const {F, fdb} = FB;
+  S.me = user.uid; S.email = user.email || ''; S.mode = 'checking'; render();
+  let requested = false, started = false;
+  const profUnsub = F.onSnapshot(F.doc(fdb, 'users', user.uid), {includeMetadataChanges: true}, s => {
+    const p = s.exists() ? s.data() : null;
+    if (!p && s.metadata.fromCache) { S.offlineFirst = navigator.onLine === false; render(); return; }
+    if (!p || !ROLES[p.role]) {
+      if (started) { stopListeners(); started = false; S.db = null; }
+      S.mode = 'pending'; S.admin = S.superAdmin = false; render();
+      if (!requested) { requested = true; F.setDoc(F.doc(fdb, 'requests', user.uid), {email: S.email, name: S.signupName || user.displayName || '', at: Date.now()}, {merge: true}).catch(() => {}); }
+      return;
+    }
+    S.role = p.role; S.admin = p.role === 'manager' || p.role === 'admin'; S.superAdmin = p.role === 'admin'; S.canWrite = true;
+    if (p.units && JSON.stringify({...DEF_UNITS, ...p.units}) !== JSON.stringify(S.units)) { S.units = {...DEF_UNITS, ...p.units}; LS.set('gw-units-v1', S.units); }
+    S.savePrefs = u => F.updateDoc(F.doc(fdb, 'users', user.uid), {units: u});
+    if (!started) {
+      started = true; S.mode = 'db'; S.db = fbAdapter();
+      COLS.forEach(listen); listenCrit(); flush();
+      if (S.superAdmin) {
+        unsubs.push(F.onSnapshot(F.collection(fdb, 'users'), q => { S.users = {}; q.docs.forEach(d => { S.users[d.id] = d.data(); }); renderSoon(); }, () => {}));
+        unsubs.push(F.onSnapshot(F.collection(fdb, 'requests'), q => { S.requests = {}; q.docs.forEach(d => { S.requests[d.id] = d.data(); }); renderSoon(); }, () => {}));
+      }
+    }
+    renderSoon();
+  }, () => { S.mode = 'pending'; render(); });
+  profileUnsub = profUnsub;
+}
+const AUTH_ERR = {'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง','auth/wrong-password':'อีเมลหรือรหัสผ่านไม่ถูกต้อง','auth/user-not-found':'ไม่พบบัญชีนี้','auth/email-already-in-use':'อีเมลนี้มีบัญชีอยู่แล้ว ให้เข้าสู่ระบบแทน','auth/weak-password':'รหัสผ่านสั้นเกินไป อย่างน้อย 6 ตัวอักษร','auth/invalid-email':'รูปแบบอีเมลไม่ถูกต้อง','auth/network-request-failed':'เชื่อมต่ออินเทอร์เน็ตไม่ได้','auth/too-many-requests':'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่','auth/operation-not-allowed':'ยังไม่ได้เปิดการเข้าสู่ระบบด้วยอีเมลใน Firebase'};
+const authMsg = e => AUTH_ERR[e && e.code] || ('เกิดข้อผิดพลาด: ' + (e && (e.code || e.message) || ''));
+
+const main = $('#main');
+function render() {
+  const a = document.activeElement, aid = a && a.id && main.contains(a) ? a.id : null;
+  let h;
+  const tu = document.getElementById('tabUsers'); if (tu) tu.hidden = !S.superAdmin;
+  if (S.mode === 'auth') h = vLogin();
+  else if (S.mode === 'pending' || S.mode === 'checking') h = vPending();
+  else if (S.view === 'users') h = S.superAdmin ? vUsers() : vWells();
+  else if (S.view === 'wells') h = S.sel.editWell !== null ? vWellForm() : S.sel.well ? vWell() : vWells();
+  else if (S.view === 'events') h = S.sel.event ? vEvent() : vEvents();
+  else if (S.view === 'coc') h = vCoc();
+  else if (S.view === 'export') h = vExport();
+  else h = vSettings();
+  main.innerHTML = h;
+  document.querySelectorAll('#tabs a').forEach(x => { if (x.getAttribute('href') === '#' + S.view) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  pill(); drawTrend();
+  if (aid) { const el = document.getElementById(aid); if (el) { el.focus({preventScroll: true}); if (aid === 'q' && el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
+}
+const inInput = () => { const a = document.activeElement; return !!(a && main.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
+function renderSoon() { if (inInput()) { S.deferred = true; pill(); } else render(); }
+main.addEventListener('focusout', () => setTimeout(() => { if (S.deferred && !inInput()) { S.deferred = false; render(); } }, 60));
+
+/* ---------- actions ---------- */
+function go(view) { S.view = view; S.sel = {well: null, event: null, coc: null, editWell: null, step: 0}; render(); window.scrollTo(0, 0); }
+function routeHash() { const h = location.hash.slice(1); go(VIEWS.includes(h) ? h : 'wells'); }
+window.addEventListener('hashchange', routeHash);
+const curEv = () => S.events[S.sel.event] ? JSON.parse(JSON.stringify(S.events[S.sel.event])) : null;
+function putEv(ev) { save('events', S.sel.event, ev); render(); }
+function dateTag(s) { return (s || nowLocal()).slice(0, 10).replace(/-/g, ''); }
+function rows2csv(head, rows) { const q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }; return '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n'); }
+function csvOf(kind) {
+  if (kind === 'wells') return rows2csv(['well_code','name','project','province','amphoe','tambon','lat','lon','casing_in','depth_m','screen_top_m','screen_bottom_m','toc_elev_m','material'], Object.values(S.wells).map(w => [w.code, w.name, w.project, w.province, w.amphoe, w.tambon, w.lat, w.lon, w.diam, w.depth, w.scrTop, w.scrBot, w.tocElev, w.material]));
+  if (kind === 'events') return rows2csv(['well_code','started_at','team','method','dtw_initial_m','water_column_m','well_volume_l','target_purge_l','purged_l','purged_dry','readings','stable_streak','ready','samples','status','notes'], Object.values(S.events).map(e => { const w = wellOf(e), c = calc(e, w); return [w.code, e.startedAt, e.team, e.method, e.dtw0, c.col != null ? c.col.toFixed(2) : '', c.vol != null ? c.vol.toFixed(1) : '', c.target != null ? c.target.toFixed(0) : '', c.purged, e.purgedDry ? 'yes' : 'no', (e.readings || []).length, c.st.streak, c.ready ? 'yes' : 'no', (e.samples || []).length, e.status, e.notes]; }));
+  if (kind === 'readings') { const out = []; for (const e of Object.values(S.events)) { const w = wellOf(e), st = stability(e.readings || [], S.crit); (e.readings || []).forEach((r, i) => out.push([w.code, (e.startedAt || '').slice(0, 10), i + 1, r.t, readVol(e, r), r.flow, r.dtw, r.ph, r.ec, r.temp, r.do, r.orp, r.turb, r.tds, i ? (st.flags[i].ok ? 'yes' : 'no') : ''])); } return rows2csv(['well_code','date','seq','time','cum_volume_l','flow_lpm','dtw_m','ph','ec_us_cm','temp_c','do_mg_l','orp_mv','turbidity_ntu','tds_mg_l','within_criteria'], out); }
+  return rows2csv(['sample_code','type','well_code','date','time','container','bottle_volume_ml','preservative','filtered','analyses','coc_code'], allSamples().map(x => [x.s.code, x.s.type, x.w.code, (x.e.startedAt || '').slice(0, 10), x.s.time, x.s.container, x.s.volMl, x.s.pres, x.s.filtered ? 'yes' : 'no', (x.s.analyses || []).join('; '), x.cocId && S.coc[x.cocId] ? S.coc[x.cocId].code : '']));
+}
+async function offer(filename, data) {
+  if (typeof claude === 'undefined') {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type: filename.endsWith('.html') ? 'text/html;charset=utf-8' : 'text/csv;charset=utf-8'})); a.download = filename;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return;
+  }
+  let dl = null; try { dl = await claude.use('downloads'); } catch (e) {}
+  if (dl) { try { await dl.save({filename, data}); return; } catch (e) { toast('ยกเลิกการดาวน์โหลด'); return; } }
+  try { await navigator.clipboard.writeText(data); toast('ดาวน์โหลดไม่ได้ในมุมมองนี้ คัดลอกข้อมูลไปคลิปบอร์ดแทนแล้ว'); } catch (e) { toast('ดาวน์โหลดไม่ได้ในมุมมองนี้'); }
+}
+function cocHtml(id) {
+  const k = S.coc[id], rows = allSamples().filter(x => x.cocId === id);
+  return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(k.code)}</title><style>body{font:14px/1.5 sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:6px;text-align:left}h1{font-size:20px}.sig{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px}.sig div{border-top:1px solid #000;padding-top:6px}</style></head><body><h1>ใบนำส่งตัวอย่างน้ำบาดาล (Chain of Custody) ${esc(k.code)}</h1><p>ห้องปฏิบัติการ: ${esc(k.lab)}<br>อุณหภูมิกล่องเย็น: ${esc(show('temp', k.coolerTemp))}<br>จำนวน ${rows.length} ขวด</p><table><tr><th>#</th><th>รหัสตัวอย่าง</th><th>วันเวลาเก็บ</th><th>ภาชนะ</th><th>สารรักษาสภาพ</th><th>กรอง</th><th>พารามิเตอร์</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.s.code)}</td><td>${esc((x.e.startedAt || '').slice(0, 10))} ${esc(x.s.time || '')}</td><td>${esc(x.s.container)}${num(x.s.volMl) != null ? ' ' + esc(show('bottle', x.s.volMl)) : ''}</td><td>${esc(x.s.pres)}</td><td>${x.s.filtered ? 'กรอง' : '–'}</td><td>${esc((x.s.analyses || []).join(', '))}</td></tr>`).join('')}</table><div class="sig"><div>ผู้ส่งมอบ: ${esc(k.relBy || '')}<br>วันเวลา: ${esc(thDate(k.relAt))}</div><div>ผู้รับ: ${esc(k.recBy || '')}<br>วันเวลา: ${esc(k.recAt ? thDate(k.recAt) : '')}</div></div></body></html>`;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  if (act === 'open-well') { S.sel.well = id; render(); window.scrollTo(0, 0); }
+  else if (act === 'new-well') { S.sel.editWell = ''; render(); }
+  else if (act === 'edit-well') { S.sel.editWell = id; render(); }
+  else if (act === 'back') {
+    if (S.view === 'wells' && S.sel.editWell !== null) S.sel.editWell = null;
+    else if (S.view === 'wells') S.sel.well = null;
+    else if (S.view === 'events') S.sel.event = null;
+    else if (S.view === 'coc') S.sel.coc = null;
+    render(); window.scrollTo(0, 0);
+  }
+  else if (act === 'del-well') { const wid = S.sel.editWell; if (evsOf(wid).length) { toast('ลบไม่ได้ บ่อนี้มีรอบการเก็บแล้ว'); return; } if (await ask('ลบบ่อนี้ออกจากทะเบียน?', 'ลบบ่อ')) { remove('wells', wid); S.sel.editWell = null; S.sel.well = null; render(); } }
+  else if (act === 'start-event') {
+    const nid = uid(), w = S.wells[id];
+    const ev = {wellId: id, startedAt: nowLocal(), team: '', method: '', nVol: 3, readings: [], samples: [], status: 'draft', createdBy: S.me, lat: w.lat ?? '', lon: w.lon ?? ''};
+    save('events', nid, ev); S.view = 'events'; S.sel = {well: null, event: nid, coc: null, editWell: null, step: 0}; history.replaceState(null, '', '#events'); render(); window.scrollTo(0, 0);
+  }
+  else if (act === 'open-event') { S.view = 'events'; S.sel = {well: null, event: id, coc: null, editWell: null, step: 0}; history.replaceState(null, '', '#events'); render(); window.scrollTo(0, 0); }
+  else if (act === 'ev-filter') { S.evFilter = id; render(); }
+  else if (act === 'step') { S.sel.step = +id; render(); window.scrollTo(0, 0); }
+  else if (act === 'method') { const ev = curEv(); ev.method = id; if (id === 'bailer' && !ev.bailerVol) ev.bailerVol = 1; putEv(ev); }
+  else if (act === 'add-reading') {
+    const ev = curEv(), g = k => { const el = document.getElementById('r-' + k); return el ? num(el.value) : null; };
+    const r = {id: uid(), t: $('#r-t').value};
+    for (const k of ['vol', 'bails', 'flow', 'dtw', 'ph', 'ec', 'temp', 'do', 'orp', 'turb', 'tds']) { const v = g(k); if (v != null) r[k] = RCAT[k] ? toB(RCAT[k], v) : v; }
+    if (r.ph != null && (r.ph < 0 || r.ph > 14)) { toast('pH ต้องอยู่ระหว่าง 0–14'); return; }
+    if (Object.keys(r).length <= 2) { toast('กรอกค่าอย่างน้อยหนึ่งช่อง'); return; }
+    const prev = (ev.readings || []).at(-1), pv = prev ? readVol(ev, prev) : null, nv = readVol(ev, r);
+    if (pv != null && nv != null && nv < pv) { toast('ปริมาตรสะสมน้อยกว่าครั้งก่อน ตรวจค่าอีกครั้ง'); return; }
+    ev.readings = [...(ev.readings || []), r]; putEv(ev);
+    const c = calc(ev, wellOf(ev)); toast(c.ready ? 'บันทึกแล้ว · พร้อมเก็บตัวอย่าง' : `บันทึกค่าครั้งที่ ${ev.readings.length} แล้ว`);
+    const first = document.getElementById(ev.method === 'bailer' ? 'r-bails' : 'r-vol'); if (first) first.focus();
+  }
+  else if (act === 'del-reading') { if (await ask('ลบค่าภาคสนามครั้งนี้?', 'ลบ')) { const ev = curEv(); ev.readings = ev.readings.filter(r => r.id !== id); putEv(ev); } }
+  else if (act === 'add-sample') {
+    const ev = curEv(), w = wellOf(ev), type = $('#s-type').value, ss = ev.samples || [];
+    const pre = {normal: w.code, duplicate: 'DUP', field_blank: 'FB', equipment_blank: 'EB', trip_blank: 'TB'}[type];
+    const n = ss.filter(s => s.type === type).length + 1;
+    const s = {id: uid(), type, code: `${pre}-${dateTag(ev.startedAt)}-${pad(n)}`, time: $('#s-time').value, container: $('#s-cont').value, volMl: toB('bottle', $('#s-vol').value), pres: $('#s-pres').value, filtered: $('#s-filt').checked, analyses: ANALYSES.filter((a, i) => document.getElementById('s-an-' + i).checked)};
+    if (type === 'duplicate') { const p = ss.find(x => x.type === 'normal'); if (!p) { toast('เพิ่มตัวอย่างปกติก่อน แล้วจึงเพิ่ม Duplicate'); return; } s.parent = p.id; }
+    if (!s.analyses.length) { toast('เลือกพารามิเตอร์ที่ส่งวิเคราะห์อย่างน้อยหนึ่งรายการ'); return; }
+    ev.samples = [...ss, s]; putEv(ev); toast('เพิ่มตัวอย่าง ' + s.code);
+  }
+  else if (act === 'del-sample') { const ev = curEv(); ev.samples = ev.samples.filter(s => s.id !== id && s.parent !== id); putEv(ev); }
+  else if (act === 'submit-event') { const ev = curEv(); ev.status = 'submitted'; ev.submittedAt = Date.now(); putEv(ev); toast('ส่งให้หัวหน้าตรวจแล้ว'); }
+  else if (act === 'approve-event') { const ev = curEv(); ev.status = 'approved'; ev.approvedBy = S.me; ev.approvedAt = Date.now(); putEv(ev); toast('อนุมัติรอบการเก็บแล้ว'); }
+  else if (act === 'reopen-event') { if (await ask('เปิดรอบนี้ให้แก้ไขอีกครั้ง? สถานะจะกลับเป็นร่าง', 'เปิดแก้ไข')) { const ev = curEv(); ev.status = 'draft'; delete ev.approvedBy; putEv(ev); } }
+  else if (act === 'del-event') { if (await ask('ลบรอบการเก็บนี้ทั้งหมด รวมค่าภาคสนามและตัวอย่าง?', 'ลบรอบ')) { remove('events', S.sel.event); S.sel.event = null; render(); } }
+  else if (act === 'open-coc') { S.sel.coc = id; render(); window.scrollTo(0, 0); }
+  else if (act === 'coc-dl') { const k = S.coc[S.sel.coc]; offer(`${k.code}.html`, cocHtml(S.sel.coc)); }
+  else if (act === 'del-coc') {
+    if (!(await ask('ยกเลิกใบนำส่งนี้? ตัวอย่างจะกลับไปรอนำส่ง', 'ยกเลิกใบนำส่ง'))) return;
+    const cid = S.sel.coc;
+    remove('coc', cid); S.sel.coc = null; render();
+  }
+  else if (act === 'export') offer(`gw-${id}-${dateTag()}.csv`, csvOf(id));
+  else if (act === 'copy') { try { await navigator.clipboard.writeText(csvOf(id)); toast('คัดลอกแล้ว วางใน Excel ได้'); } catch (err) { toast('คัดลอกไม่ได้ในมุมมองนี้'); } }
+  else if (act === 'crit-reset') { save('config', 'criteria', {crit: DEF_CRIT}); render(); toast('คืนค่าเกณฑ์เริ่มต้นแล้ว'); }
+  else if (act === 'sync-now') flush();
+  else if (act === 'gps') useGps(id);
+  else if (act === 'toggle-signup') { S.signup = !S.signup; render(); }
+  else if (act === 'forgot') { const em = ($('#l-email') || {}).value || ''; if (!em) { $('#l-msg').textContent = 'ใส่อีเมลก่อน แล้วกด “ลืมรหัสผ่าน” อีกครั้ง'; return; } try { await FB.U.sendPasswordResetEmail(FB.auth, em); toast('ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ' + em + ' แล้ว'); } catch (err) { $('#l-msg').textContent = authMsg(err); } }
+  else if (act === 'signout') { if (Object.keys(outbox).length && !(await ask(`ยังมี ${Object.keys(outbox).length} รายการที่ยังไม่ซิงก์ ออกจากระบบตอนนี้ข้อมูลจะยังอยู่ในเครื่องนี้และส่งเมื่อเข้าสู่ระบบครั้งถัดไป`, 'ออกจากระบบ'))) return; FB && FB.U.signOut(FB.auth); }
+  else if (act === 'approve-user') { const role = (document.querySelector(`select[data-req="${CSS.escape(id)}"]`) || {}).value || 'field', r = S.requests[id] || {}; try { await FB.F.setDoc(FB.F.doc(FB.fdb, 'users', id), {role, email: r.email || '', name: r.name || '', approvedBy: S.me, approvedAt: Date.now()}); await FB.F.deleteDoc(FB.F.doc(FB.fdb, 'requests', id)); toast('อนุมัติ ' + (r.email || '') + ' แล้ว'); } catch (err) { toast('อนุมัติไม่ได้: ' + (err.code || err.message)); } }
+  else if (act === 'reject-user') { if (await ask('ปฏิเสธคำขอนี้?', 'ปฏิเสธ')) FB.F.deleteDoc(FB.F.doc(FB.fdb, 'requests', id)).catch(err => toast(err.code || err.message)); }
+  else if (act === 'remove-user') { if (await ask('นำผู้ใช้นี้ออก? เขาจะเข้าดูหรือบันทึกข้อมูลไม่ได้อีก', 'นำออก')) FB.F.deleteDoc(FB.F.doc(FB.fdb, 'users', id)).catch(err => toast(err.code || err.message)); }
+  else if (act === 'units-reset') { for (const k of Object.keys(DEF_UNITS)) S.units[k] = DEF_UNITS[k]; setUnit('vol', 'L'); toast('ใช้หน่วยมาตรฐานแล้ว'); }
+});
+
+main.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.q = e.target.value; render(); return; }
+  const m = /^(w|e)-paste$/.exec(e.target.id); if (!m) return;
+  const ll = parseLatLon(e.target.value), msg = document.getElementById(m[1] + '-gpsmsg');
+  if (ll) { e.target.value = ''; fillCoord(m[1], ll[0], ll[1], 'จากพิกัดที่วาง'); }
+  else if (msg) msg.textContent = /goo\.gl|maps\.app/.test(e.target.value) ? 'ลิงก์แบบย่อเปิดอ่านพิกัดไม่ได้ ให้คัดลอกตัวเลขพิกัดแทน' : e.target.value.trim() ? 'ยังอ่านพิกัดไม่ได้ ใช้รูปแบบ 14.37210, 99.88620' : '';
+});
+main.addEventListener('change', e => {
+  const t = e.target; if (t.dataset.unit) { setUnit(t.dataset.unit, t.value); return; }
+  if (t.dataset.role && FB) { FB.F.updateDoc(FB.F.doc(FB.fdb, 'users', t.dataset.role), {role: t.value}).then(() => toast('เปลี่ยนบทบาทแล้ว')).catch(err => toast('เปลี่ยนไม่ได้: ' + (err.code || err.message))); return; }
+  const k = t.dataset.f; if (!k || !S.sel.event) return;
+  const ev = curEv(); if (!ev) return;
+  ev[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : t.dataset.u ? toB(t.dataset.u, t.value) : num(t.value)) : t.value;
+  putEv(ev);
+});
+main.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'loginForm') {
+    const em = $('#l-email').value.trim(), pw = $('#l-pass').value, msg = $('#l-msg'); S.lastEmail = em; msg.textContent = '';
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    try {
+      if (S.signup) { S.signupName = $('#l-name').value.trim(); const cr = await FB.U.createUserWithEmailAndPassword(FB.auth, em, pw); if (S.signupName) FB.U.updateProfile(cr.user, {displayName: S.signupName}).catch(() => {}); S.signup = false; }
+      else await FB.U.signInWithEmailAndPassword(FB.auth, em, pw);
+    } catch (err) { msg.textContent = authMsg(err); btn.disabled = false; }
+    return;
+  }
+  if (f.id === 'wellForm') {
+    const fd = new FormData(f), w = {...(S.sel.editWell ? S.wells[S.sel.editWell] : {})};
+    for (const [k, v] of fd.entries()) w[k] = ['depth', 'scrTop', 'scrBot'].includes(k) ? toB('len', v) : ['lat', 'lon', 'diam', 'tocElev'].includes(k) ? num(v) : String(v).trim();
+    if (!w.code) { toast('ต้องระบุรหัสบ่อ'); return; }
+    if (Object.entries(S.wells).some(([i, x]) => x.code === w.code && i !== S.sel.editWell)) { toast('รหัสบ่อนี้มีอยู่แล้ว'); return; }
+    if (w.scrTop != null && w.scrBot != null && w.scrBot <= w.scrTop) { toast('ท่อกรองด้านล่างต้องลึกกว่าด้านบน'); return; }
+    if (w.depth != null && w.scrBot != null && w.scrBot > w.depth) { toast('ท่อกรองด้านล่างลึกกว่าความลึกบ่อ'); return; }
+    const wid = S.sel.editWell || uid(); delete w.sample; save('wells', wid, w); S.sel.editWell = null; S.sel.well = wid; render(); toast('บันทึกบ่อ ' + w.code);
+  } else if (f.id === 'cocForm') {
+    const picks = [...f.querySelectorAll('input[name=smp]:checked')].map(x => x.value);
+    if (!picks.length) { toast('เลือกตัวอย่างอย่างน้อยหนึ่งขวด'); return; }
+    const cid = uid(), n = Object.keys(S.coc).length + 1;
+    const k = {code: `COC-${dateTag()}-${pad(n)}`, lab: $('#k-lab').value.trim(), relBy: $('#k-relBy').value.trim(), relAt: $('#k-relAt').value, coolerTemp: toB('temp', $('#k-temp').value), refs: picks, createdBy: S.me};
+    save('coc', cid, k);
+    S.sel.coc = cid; render(); toast('สร้างใบนำส่ง ' + k.code);
+  } else if (f.id === 'cocRecv') {
+    const k = {...S.coc[S.sel.coc], recBy: $('#k-recBy').value.trim(), recAt: $('#k-recAt').value}; save('coc', S.sel.coc, k); render(); toast('บันทึกการรับตัวอย่างแล้ว');
+  } else if (f.id === 'critForm') {
+    const c = JSON.parse(JSON.stringify(S.crit));
+    for (const [p] of PARAMS) { const a = num($(`#c-${p}-abs`).value); c[p].abs = p === 'ec' || p === 'temp' ? dToB(p, a) : a; c[p].pct = num($(`#c-${p}-pct`).value); }
+    c.turb.floor = num($('#c-floor').value); c.n = Math.max(2, Math.round(num($('#c-n').value) || 3)); c.drawdown = toB('len', $('#c-dd').value) ?? 0.1;
+    save('config', 'criteria', {crit: c}); render(); toast('บันทึกเกณฑ์แล้ว');
+  }
+});
+window.addEventListener('online', () => { pill(); flush(); });
+window.addEventListener('offline', pill);
+
+/* ---------- start ---------- */
+rebuildAll();
+{ const h = location.hash.slice(1); S.view = VIEWS.includes(h) ? h : 'wells'; }
+render();
+(async () => {
+  if (typeof claude === 'undefined' || !claude.use) {
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    const cfg = window.FIREBASE_CONFIG;
+    if (cfg && cfg.apiKey && cfg.projectId) { initFirebase(cfg); return; }
+    S.mode = 'local'; S.admin = true; render(); return;
+  }
+  try { const u = await claude.use('user'); if (u) { S.me = await u.id(); S.admin = await u.canEdit(); const cw = await u.can('data.write'); if (cw === false) S.canWrite = false; } } catch (e) {}
+  try { S.db = await claude.use('db'); } catch (e) { S.db = null; }
+  if (S.db) { S.mode = 'db'; COLS.forEach(listen); listenCrit(); flush();
+    S.savePrefs = u => S.db.doc(`data/users/${S.me}/prefs`).set({units: u});
+    if (S.me) S.db.doc(`data/users/${S.me}/prefs`).onSnapshot(s => { const u = s.exists && s.data().units; if (u && JSON.stringify({...DEF_UNITS, ...u}) !== JSON.stringify(S.units)) { S.units = {...DEF_UNITS, ...u}; LS.set('gw-units-v1', S.units); renderSoon(); } }, () => {});
+  } else S.mode = 'local';
+  renderSoon();
+})();
+}
+</script>
+</body>
+</html>

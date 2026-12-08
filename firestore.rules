@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// กฎความปลอดภัยของฐานข้อมูล Firestore สำหรับแอปเก็บตัวอย่างน้ำบาดาล
+// บทบาทเก็บใน users/{uid}.role : field (ภาคสนาม) | manager (หัวหน้าโครงการ) | admin (ผู้ดูแลระบบ)
+// คนที่สมัครแล้วแต่ยังไม่มีเอกสารใน users/ จะส่งได้แค่คำขอใน requests/ และมองไม่เห็นข้อมูลภาคสนาม
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function member() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().role in ['field', 'manager', 'admin'];
+    }
+    function isManager() { return member() && profile().role in ['manager', 'admin']; }
+    function isAdmin() { return member() && profile().role == 'admin'; }
+
+    // ผู้ใช้และบทบาท
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, delete: if isAdmin();
+      // ผู้ดูแลแก้ได้ทุกช่อง เจ้าของบัญชีแก้ได้เฉพาะหน่วยที่เลือก (units)
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units']));
+    }
+
+    // คำขอเข้าใช้งาน
+    match /requests/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'at']);
+      allow delete: if isAdmin();
+    }
+
+    // ทะเบียนบ่อ
+    match /wells/{id} {
+      allow read, create, update: if member();
+      allow delete: if isManager();
+    }
+
+    // รอบการเก็บ: เจ้าหน้าที่แก้ได้จนกว่าจะอนุมัติ มีแต่หัวหน้าที่อนุมัติหรือเปิดแก้รอบที่อนุมัติแล้วได้
+    match /events/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.status in ['draft', 'submitted'];
+      allow update: if isManager()
+        || (member() && resource.data.status != 'approved'
+            && request.resource.data.status in ['draft', 'submitted']);
+      allow delete: if isManager() || (member() && resource.data.status == 'draft');
+    }
+
+    // ใบนำส่งตัวอย่าง
+    match /coc/{id} {
+      allow read, create, update: if member();
+      allow delete: if isManager();
+    }
+
+    // ค่าตั้ง เช่น เกณฑ์ความคงที่
+    match /config/{id} {
+      allow read: if member();
+      allow write: if isManager();
+    }
+  }
+}

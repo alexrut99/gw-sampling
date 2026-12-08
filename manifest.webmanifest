@@ -1,0 +1,15 @@
+{
+  "name": "บันทึกเก็บตัวอย่างน้ำบาดาล",
+  "short_name": "เก็บน้ำบาดาล",
+  "description": "บันทึกการเก็บตัวอย่างน้ำบาดาลจากบ่อสังเกตการณ์ ใช้งานได้แม้ไม่มีสัญญาณ",
+  "lang": "th",
+  "start_url": "./#wells",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0a3a52",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
